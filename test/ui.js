@@ -29,7 +29,7 @@ const { chromium } = require('playwright'), assert = require('assert'), path = r
   await p.click('#new'); assert.equal(await n(), 0); if (shots) { await p.screenshot({ path: shots + '/new.png' }); await p.locator('#scripts button').first().click(); await p.setViewportSize({ width: 620, height: 900 }); await p.screenshot({ path: shots + '/narrow.png' }); }
 
   // Choosing keys with nothing connected
-  assert(await p.evaluate(() => !kb)); await p.setViewportSize({ width: 1440, height: 860 });
+  await p.locator('#scripts button').first().click(); assert(await p.evaluate(() => !kb)); await p.setViewportSize({ width: 1440, height: 860 });
   await p.evaluate(async () => setBoard(await catalog.board('wuque/promise87/ansi'))); await p.click('#learnStop'); await p.keyboard.press('ScrollLock'); assert(/already the start key/.test(await T('keyErr'))); if (shots) await p.screenshot({ path: shots + '/keys.png' }); await p.keyboard.press('F9'); assert.equal(await T('kStop'), 'F9'); assert(/will be sent/.test(await T('keyNote')));
   await p.click('#learnStart'); await p.locator('#keyBoard g', { hasText: 'Ins' }).click(); assert.equal(await T('kStart'), 'Insert'); await p.reload(); assert.equal(await T('kStop'), 'F9'); ok('choose stop and start keys without a keyboard');
   await p.fill('#minutes', '30'); await p.locator('#minutes').blur(); await p.click('#tabSim'); assert(/stop/.test(await p.locator('#board g').nth(9).getAttribute('class'))); await p.click('#play'); await p.waitForTimeout(300); await p.keyboard.press('F9'); assert(/Stop key pressed/.test(await T('simMsg'))); ok('simulator uses the chosen stop key');
