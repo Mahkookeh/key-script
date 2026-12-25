@@ -36,7 +36,7 @@ function drawBoard(svg, list, click) {
     const text = svgEl('text', { x: (k.x + k.w / 2) * U, y: (k.y + k.h / 2) * U + 5, 'font-size': Math.min(13, room / Math.max(1, cap.length) * 1.55).toFixed(1) }, g, cap), a = (k.r || 0) * Math.PI / 180;
     for (const [px, py] of [[k.x, k.y], [k.x + k.w, k.y], [k.x, k.y + k.h], [k.x + k.w, k.y + k.h]]) { const dx = px - k.rx, dy = py - k.ry, X = k.r ? k.rx + dx * Math.cos(a) - dy * Math.sin(a) : px, Y = k.r ? k.ry + dx * Math.sin(a) + dy * Math.cos(a) : py; box[0] = Math.min(box[0], X); box[1] = Math.min(box[1], Y); box[2] = Math.max(box[2], X); box[3] = Math.max(box[3], Y); }
     if (click) { g.onclick = () => click(k.pos); g.classList.add('hit'); }
-    return { el: g, text, cap, pos: k.pos, usage: k.u > 0 ? k.u : null };
+    return { el: g, text, room, cap, pos: k.pos, usage: k.u > 0 ? k.u : null };
   });
   svg.setAttribute('viewBox', `${box[0] * U - 5} ${box[1] * U - 5} ${(box[2] - box[0]) * U + 10} ${(box[3] - box[1]) * U + 10}`); return caps;
 }

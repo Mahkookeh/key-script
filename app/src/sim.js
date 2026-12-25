@@ -6,7 +6,7 @@ const sim = (() => {
   const NS = 'http://www.w3.org/2000/svg', el = (n, a, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; parent.append(e); return e; };
 
   const redraw = () => { caps = drawBoard(g('board'), board.keys, pos => { if (pos === keys.stop) stopNow(); if (pos === keys.start) startKey(); }); }; redraw();
-  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; } hint(); }
+  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; c.text.setAttribute('font-size', Math.min(13, c.room / Math.max(1, c.text.textContent.length) * (c.stop || go ? 1.4 : 1.55)).toFixed(1)); } hint(); }
   const posLabel = posName;
   function hint() { if (t === 0 && !playing) g('simMsg').textContent = keys.stop == null ? 'Click Start, then Stop. You can choose stop and start keys under “Stop and start keys”.' : `Press ${keys.start == null ? 'the Start button' : posLabel(keys.start)} to start and ${posLabel(keys.stop)} to stop, or click the colored keys on the keyboard above.`; }
   for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }

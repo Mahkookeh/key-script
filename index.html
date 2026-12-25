@@ -332,7 +332,7 @@ function drawBoard(svg, list, click) {
     const text = svgEl('text', { x: (k.x + k.w / 2) * U, y: (k.y + k.h / 2) * U + 5, 'font-size': Math.min(13, room / Math.max(1, cap.length) * 1.55).toFixed(1) }, g, cap), a = (k.r || 0) * Math.PI / 180;
     for (const [px, py] of [[k.x, k.y], [k.x + k.w, k.y], [k.x, k.y + k.h], [k.x + k.w, k.y + k.h]]) { const dx = px - k.rx, dy = py - k.ry, X = k.r ? k.rx + dx * Math.cos(a) - dy * Math.sin(a) : px, Y = k.r ? k.ry + dx * Math.sin(a) + dy * Math.cos(a) : py; box[0] = Math.min(box[0], X); box[1] = Math.min(box[1], Y); box[2] = Math.max(box[2], X); box[3] = Math.max(box[3], Y); }
     if (click) { g.onclick = () => click(k.pos); g.classList.add('hit'); }
-    return { el: g, text, cap, pos: k.pos, usage: k.u > 0 ? k.u : null };
+    return { el: g, text, room, cap, pos: k.pos, usage: k.u > 0 ? k.u : null };
   });
   svg.setAttribute('viewBox', `${box[0] * U - 5} ${box[1] * U - 5} ${(box[2] - box[0]) * U + 10} ${(box[3] - box[1]) * U + 10}`); return caps;
 }
@@ -449,7 +449,7 @@ const sim = (() => {
   const NS = 'http://www.w3.org/2000/svg', el = (n, a, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; parent.append(e); return e; };
 
   const redraw = () => { caps = drawBoard(g('board'), board.keys, pos => { if (pos === keys.stop) stopNow(); if (pos === keys.start) startKey(); }); }; redraw();
-  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; } hint(); }
+  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; c.text.setAttribute('font-size', Math.min(13, c.room / Math.max(1, c.text.textContent.length) * (c.stop || go ? 1.4 : 1.55)).toFixed(1)); } hint(); }
   const posLabel = posName;
   function hint() { if (t === 0 && !playing) g('simMsg').textContent = keys.stop == null ? 'Click Start, then Stop. You can choose stop and start keys under “Stop and start keys”.' : `Press ${keys.start == null ? 'the Start button' : posLabel(keys.start)} to start and ${posLabel(keys.stop)} to stop, or click the colored keys on the keyboard above.`; }
   for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }
