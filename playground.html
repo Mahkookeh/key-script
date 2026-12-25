@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key Script playground</title><meta name="claude:search" content="A keyboard macro simulator. Edit a script of randomized key presses, then play a 30-minute session at up to 300 times speed on a drawn 87-key keyboard. Shows press counts, hold lengths and a stop key. Dark tool-style page.">
+<link rel="icon" href="data:,"><style>:root{--bg:#0b0b0d;--panel:#141418;--panel2:#1b1b21;--line:#2a2a33;--text:#e9e9ee;--muted:#a0a0ac;--accent:#00b4ff;--ok:#3ccf7a;--warn:#ffb020;--bad:#ff5a5a;--field:#0f0f13;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:#4a4a58;background:#23232b}button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.primary{background:var(--accent);border-color:var(--accent);color:#001521;font-weight:600}.primary:hover:not(:disabled){background:#33c4ff}
+input,select{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:4px 7px;min-width:0}
+input[type=number]{width:74px;font-variant-numeric:tabular-nums}input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+h2{font-size:13px;font-weight:600;margin:0}.muted{color:var(--muted);font-size:13px}
+.app{display:grid;grid-template:auto minmax(0,1fr)/220px minmax(0,1fr) 300px;height:100%}
+header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;font-weight:600;margin:0}#conn{flex:1;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#conn.on{color:var(--ok)}
+aside{background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:auto}
+.left{border-right:1px solid var(--line);padding:12px;gap:10px}.right{border-left:1px solid var(--line);padding:16px;gap:18px}
+.step input,.step select{color:var(--text)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}
+#scripts{display:flex;flex-direction:column;gap:3px;flex:1}#scripts button{text-align:left;background:none;border-color:transparent;overflow:hidden;text-overflow:ellipsis;padding:8px 10px}
+#scripts button:hover{background:var(--panel2)}#scripts button.on{background:#1f2630;border-color:#2f4a60}
+main{display:flex;flex-direction:column;min-height:0;min-width:0}
+.head{padding:14px 16px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#name{font-size:18px;font-weight:600;flex:1;min-width:160px;background:none;border-color:transparent;margin-left:-8px}#name:hover,#name:focus{background:var(--field);border-color:var(--line)}
+.bar{display:flex;gap:5px;padding:0 16px 10px;flex-wrap:wrap}.bar .sep{width:1px;background:var(--line);margin:4px 5px}
+#steps{flex:1;overflow:auto;padding:2px 16px 24px;min-height:140px}
+.step{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 10px 5px 0;border:1px solid var(--line);border-radius:7px;background:var(--panel);margin-bottom:5px;flex-wrap:wrap}
+.step.sel{border-color:var(--accent);background:#13202a}.step.block{background:var(--panel2)}.step.bad{border-color:var(--bad)}.step.over{box-shadow:0 -3px 0 var(--accent)}
+.grip{align-self:stretch;display:flex;align-items:center;justify-content:center;width:38px;color:var(--muted);cursor:grab;font-size:12px;font-variant-numeric:tabular-nums;user-select:none;border-radius:6px}.grip:hover{color:var(--text)}
+.step .k{width:62px;font-weight:600}.step select{width:138px}.step label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}.step .prob{flex-basis:100%;padding-left:46px;font-size:13px;color:var(--bad)}.step .prob.w{color:var(--warn)}
+.bar button{padding:6px 9px}
+.tuner{flex-basis:100%;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 0 6px 46px}.tuner b{width:66px;font-size:13px}.tuner input[type=range]{width:130px;accent-color:var(--accent)}.tune{padding:3px 9px;font-size:13px}.tune.on{border-color:var(--accent);color:var(--accent)}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--muted)}
+.prev{border-top:1px solid var(--line);background:var(--panel);padding:10px 16px 12px}#strip{display:block;width:100%;margin-top:8px}
+#stop{background:#c81e2f;border-color:#c81e2f;color:#fff;font-weight:700;font-size:17px;padding:15px;width:100%}#stop:hover:not(:disabled){background:#e02a3d}
+#start{width:100%;padding:11px;font-size:15px}
+.grp{display:flex;flex-direction:column;gap:9px}.grp label{display:flex;align-items:center;gap:8px}.grp label.sp{justify-content:space-between}
+#state{font-size:20px;font-weight:600}#state.run{color:var(--ok)}#state.cd{color:var(--warn)}.meter{height:6px;border-radius:3px;background:#26262e;overflow:hidden}.meter i{display:block;height:100%;background:var(--ok);width:0}
+textarea{width:100%;background:var(--field);color:inherit;border:1px solid var(--line);border-radius:6px;padding:8px;font:13px/1.4 Consolas,monospace}
+#editView{display:flex;flex-direction:column;flex:1;min-height:0}#simView{flex:1;overflow:auto;padding:4px 16px 28px}#simBody{display:flex;flex-direction:column;gap:14px;max-width:980px;margin:auto}
+.tabs{display:flex;gap:4px;padding:0 16px 12px}.tabs button{border-radius:20px;padding:6px 16px}.tabs .on,.seg .on{background:#12303f;border-color:var(--accent);color:#8fdcff}
+#board{width:100%;display:block;background:#17171c;border-radius:12px;max-height:330px}#board rect{fill:#26262e;stroke:#3a3a45}#board text{fill:#c9c9d2;font:12px "Segoe UI",system-ui,sans-serif;text-anchor:middle;pointer-events:none}
+#board .stop{cursor:pointer}#board .stop rect{fill:#c81e2f;stroke:#ee5566}#board .stop text{fill:#fff;font-weight:700}#board .on rect{fill:var(--accent);stroke:#8fdcff}#board .on text{fill:#001521;font-weight:700}#board .used rect{stroke:var(--accent)}
+.simbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#play{min-width:92px}#simStop{background:#c81e2f;border-color:#c81e2f;color:#fff;font-weight:600}#simStop:hover:not(:disabled){background:#e02a3d}.seg{display:flex;margin-left:auto}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.scrub{display:flex;gap:14px;align-items:center}.scrub input{flex:1;accent-color:var(--accent);padding:0}#clock{font-variant-numeric:tabular-nums;white-space:nowrap}#simMsg{min-height:20px}#simMsg.stopped{color:#ff8a8a}
+#figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:14px 18px;padding:14px 0;border-block:1px solid var(--line)}#figs b{display:block;font-size:24px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}#figs span{color:var(--muted);font-size:13px}
+#holds{width:100%;height:150px;display:block}#holds text{fill:#a0a0ac;font:12px "Segoe UI",system-ui,sans-serif}#simKey{font-weight:600}
+#rules{display:flex;gap:10px 34px;flex-wrap:wrap}#rules b{margin-left:6px}.good{color:var(--ok)}.over{color:var(--bad)}#manyOut{flex:1;min-width:240px}
+#playNote{display:none}.play #playNote{display:inline;color:var(--muted);font-size:13px;flex:1}.play #conn,.play #demo,.play #connect,.play .dev,.play #export{display:none}body:not(.play) #copyAll{display:none}
+kbd{background:var(--panel2);border:1px solid #3b3b47;border-bottom-width:2px;border-radius:5px;padding:2px 8px;font:600 13px "Segoe UI",system-ui,sans-serif}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#24242c;border:1px solid #44444f;border-radius:8px;padding:10px 16px;max-width:560px;box-shadow:0 6px 24px #000a}#msg.bad{border-color:var(--bad)}
+dialog{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;padding:20px;max-width:460px;width:92vw}dialog::backdrop{background:#000a}dialog h2{font-size:17px;margin-bottom:8px}dialog p{margin:0 0 14px}
+#recLog{min-height:58px;max-height:130px;overflow:auto;background:var(--field);border-radius:6px;padding:9px;margin-bottom:14px;font-size:13px}
+@media(max-width:1020px){.app{grid-template:auto auto auto auto/1fr;height:auto}main{order:0}.left,.right{border:0;border-bottom:1px solid var(--line)}#scripts{flex-direction:row;flex-wrap:wrap}.right{order:-1}header{order:-2;flex-wrap:wrap}#steps{overflow:visible}.play .left{order:-1}.play .right{order:3}.play .tabs button,.play .simbar button{min-height:42px}#simView,#editView{overflow:visible}}
+</style></head><body class="play">
+<div class="app">
+<header><h1>Key Script</h1><span id="playNote">Playground: nothing here types on your computer or touches your keyboard.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
+<aside class="left"><div class="row between"><h2>Scripts</h2><button id="new">New</button></div><div id="scripts"></div>
+<div class="row"><button id="import">Import</button><button id="export">Export</button><button id="copyAll">Copy</button><button id="del">Delete</button></div><input type="file" id="file" accept=".json" hidden></aside>
+<main>
+<div class="head"><input id="name" aria-label="Script name" maxlength="60"><button id="undo">Undo</button><button id="redo">Redo</button><button id="rec">Record</button></div>
+<nav class="tabs" aria-label="View"><button id="tabEdit">Edit steps</button><button id="tabSim">Simulate</button></nav>
+<div id="editView"><div class="bar"><button data-add="press">+ Key press</button><button data-add="wait">+ Wait</button><button data-add="down">+ Hold down</button><button data-add="up">+ Release</button><button data-add="loop">+ Loop</button><button data-add="chance">+ Chance</button><span class="sep"></span><button id="dup">Duplicate</button><button id="cut">Cut</button><button id="copy">Copy</button><button id="paste">Paste</button><button id="rm">Remove</button></div>
+<div id="steps"></div>
+<section class="prev"><div class="row between"><h2 id="prevT"></h2><span class="row"><span id="est" class="muted"></span><button id="reroll">Show another</button></span></div><svg id="strip" role="img" aria-label="Example key timing"></svg></section></div>
+<div id="simView" hidden>
+<p id="simBad" class="empty" hidden>Fix the problems in this script first, then come back to simulate it.</p>
+<div id="simBody">
+<svg id="board" viewBox="-4 -4 738 258" role="img" aria-label="Keyboard showing which keys are pressed"></svg>
+<div class="simbar"><button id="play" class="primary">Play</button><button id="simStop">Press stop key</button><button id="again">New random run</button><button id="skip">Skip to end</button><span class="seg" id="speeds" role="group" aria-label="Speed"></span></div>
+<div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Position in the session"><b id="clock"></b></div>
+<div id="simMsg" class="muted" role="status"></div>
+<div id="figs"></div>
+<div class="row between"><h2>Every hold of <select id="simKey" aria-label="Key to measure"></select></h2><span class="muted">Taller bars are longer holds</span></div>
+<svg id="holds" role="img" aria-label="Length of each hold through the session"></svg>
+<h2>Check against your limits</h2>
+<div id="rules"><div>Shorter than <input type="number" id="r0" min="0" step="any" aria-label="Shorter than, seconds"> sec <b id="o0"></b></div><div>Longer than <input type="number" id="r1" min="0" step="any" aria-label="Longer than, seconds"> sec <b id="o1"></b></div><div>Longer than <input type="number" id="r2" min="0" step="any" aria-label="Maximum, seconds"> sec <b id="o2"></b></div></div>
+<div class="row"><button id="many">Run 100 sessions</button><span id="manyOut" class="muted">Checks the same limits over 100 different random sessions.</span></div>
+</div></div>
+</main>
+<aside class="right">
+<div class="grp dev"><div id="state">Not connected</div><div class="meter"><i id="bar"></i></div><div id="info" class="muted">Connect your keyboard, or try the demo.</div></div>
+<div class="grp dev"><button id="stop">STOP</button><div class="muted" id="stopHelp"></div><button id="start" class="primary">Start</button></div>
+<div class="grp"><h2>Session</h2>
+<label class="sp">Stop after <span class="row"><input type="number" id="minutes" min="0.1" max="240" step="any"> min</span></label>
+<label class="sp dev">Wait before starting <span class="row"><input type="number" id="delay" min="0" max="60"> sec</span></label>
+<label><input type="checkbox" id="repeat"> Repeat until time runs out</label>
+<label><input type="checkbox" id="natural"> Favor the middle, unless a step is tuned</label>
+<label><input type="checkbox" id="prime"> Use prime-number delays</label></div>
+<div class="grp dev"><h2>Keys on the keyboard</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted">The start key works once a script has been sent to the keyboard, until you unplug it.</div></div>
+<div id="problems" class="muted"></div><div class="muted" id="size"></div>
+</aside></div>
+<div id="msg" role="status" hidden></div>
+<dialog id="recDlg"><h2>Recording</h2><p class="muted">Type your keys now. Some browser shortcuts, such as Ctrl+W, still work, so avoid those.</p><div id="recLog"></div><p><label>Vary recorded delays by ± <input type="number" id="spread" value="20" min="0" max="80"> %</label></p><div class="row"><button id="recDone" class="primary">Add to script</button><button id="recCancel">Cancel</button></div></dialog>
+<dialog id="impDlg"><h2>Import scripts</h2><p><button id="impFile">Choose a file</button></p><p><label for="impText">Or paste a copied script</label><textarea id="impText" rows="5"></textarea></p><div class="row"><button id="impGo" class="primary">Import pasted script</button><button id="impNo">Cancel</button></div></dialog>
+<dialog id="delDlg"><h2 id="delQ"></h2><p class="muted">This can’t be undone.</p><div class="row"><button id="delYes" class="primary">Delete</button><button id="delNo">Cancel</button></div></dialog>
+<dialog id="noAdd"><h2>This keyboard needs the add-on first</h2><p>It connected, but it’s running firmware without Key Script. Flash the add-on to your Promise 87, then connect again. The README has the steps.</p><button class="primary" onclick="this.closest('dialog').close()">OK</button></dialog>
+<script>// Script steps -> bytes for the keyboard. No browser code here.
+const KS = (() => {
+  const BUF = 1024, MAX_DEPTH = 6, MAX_TIMES = 64, MAX_MS = 65535;
+  // [KeyboardEvent.code, USB usage, label]
+  const KEYS = [];
+  for (let i = 0; i < 26; i++) { const c = String.fromCharCode(65 + i); KEYS.push(['Key' + c, 4 + i, c]); }
+  for (let i = 1; i <= 10; i++) KEYS.push(['Digit' + i % 10, 0x1D + i, String(i % 10)]);
+  KEYS.push(['Enter', 0x28, 'Enter'], ['Escape', 0x29, 'Esc'], ['Backspace', 0x2A, 'Backspace'], ['Tab', 0x2B, 'Tab'], ['Space', 0x2C, 'Space'],
+    ['Minus', 0x2D, '-'], ['Equal', 0x2E, '='], ['BracketLeft', 0x2F, '['], ['BracketRight', 0x30, ']'], ['Backslash', 0x31, '\\'],
+    ['Semicolon', 0x33, ';'], ['Quote', 0x34, "'"], ['Backquote', 0x35, '`'], ['Comma', 0x36, ','], ['Period', 0x37, '.'], ['Slash', 0x38, '/'], ['CapsLock', 0x39, 'Caps Lock']);
+  for (let i = 1; i <= 12; i++) KEYS.push(['F' + i, 0x39 + i, 'F' + i]);
+  KEYS.push(['PrintScreen', 0x46, 'Print Screen'], ['ScrollLock', 0x47, 'Scroll Lock'], ['Pause', 0x48, 'Pause'], ['Insert', 0x49, 'Insert'], ['Home', 0x4A, 'Home'],
+    ['PageUp', 0x4B, 'Page Up'], ['Delete', 0x4C, 'Delete'], ['End', 0x4D, 'End'], ['PageDown', 0x4E, 'Page Down'],
+    ['ArrowRight', 0x4F, 'Right'], ['ArrowLeft', 0x50, 'Left'], ['ArrowDown', 0x51, 'Down'], ['ArrowUp', 0x52, 'Up'],
+    ['NumLock', 0x53, 'Num Lock'], ['NumpadDivide', 0x54, 'Num /'], ['NumpadMultiply', 0x55, 'Num *'], ['NumpadSubtract', 0x56, 'Num -'], ['NumpadAdd', 0x57, 'Num +'], ['NumpadEnter', 0x58, 'Num Enter']);
+  for (let i = 1; i <= 10; i++) KEYS.push(['Numpad' + i % 10, 0x58 + i, 'Num ' + i % 10]);
+  KEYS.push(['NumpadDecimal', 0x63, 'Num .'], ['IntlBackslash', 0x64, 'ISO \\'], ['ContextMenu', 0x65, 'Menu']);
+  for (let i = 13; i <= 24; i++) KEYS.push(['F' + i, 0x68 + i - 13, 'F' + i]);
+  KEYS.push(['ControlLeft', 0xE0, 'Left Ctrl'], ['ShiftLeft', 0xE1, 'Left Shift'], ['AltLeft', 0xE2, 'Left Alt'], ['MetaLeft', 0xE3, 'Left Win'],
+    ['ControlRight', 0xE4, 'Right Ctrl'], ['ShiftRight', 0xE5, 'Right Shift'], ['AltRight', 0xE6, 'AltGr (Right Alt)'], ['MetaRight', 0xE7, 'Right Win']);
+  const byCode = new Map(KEYS.map(k => [k[0], k])), byUsage = new Map(KEYS.map(k => [k[1], k]));
+
+  const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+  const hasPrime = ([a, b]) => { for (let i = a; i <= b; i++) if (isPrime(i)) return true; return false; };
+  const crc16 = b => { let c = 0xFFFF; for (const x of b) { c ^= x << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; } return c; };
+
+  // Problems, each {i, msg, warn}. A script with any non-warning problem can't be sent.
+  function check(script) {
+    const out = [], st = script.steps, stack = [], down = new Map();
+    const bad = (i, msg, warn = false) => out.push({ i, msg, warn });
+    const range = (i, r, lo, hi, what) => {
+      if (!Array.isArray(r) || !r.every(Number.isInteger)) { bad(i, `${what} needs two whole numbers`); return false; }
+      if (r[0] > r[1]) { bad(i, `${what}: the minimum is above the maximum`); return false; }
+      if (r[0] < lo || r[1] > hi) { bad(i, `${what} must be between ${lo} and ${hi.toLocaleString('en-US')}`); return false; }
+      return true;
+    };
+    const time = (i, r, what, lean = 0) => { if (!Number.isInteger(lean) || Math.abs(lean) > 31) bad(i, `${what}: the shorter/longer setting isn’t valid`); if (range(i, r, 1, MAX_MS, what) && script.prime && !hasPrime(r)) bad(i, `${what}: no prime number in this range`, true); };
+    let timed = false;
+    if (!st.length) bad(-1, 'Add at least one step');
+    st.forEach((s, i) => {
+      if ('key' in s && !byCode.has(s.key)) bad(i, 'Choose a key');
+      if (s.t === 'press') {
+        time(i, s.hold, 'Hold', s.holdLean); time(i, s.gap, 'Then wait', s.gapLean); timed = true;
+        if (down.has(s.key)) bad(i, 'This key is already held down here');
+      } else if (s.t === 'down') {
+        if (down.has(s.key)) bad(i, 'This key is already held down here');
+        down.set(s.key, i);
+        if (down.size > 10) bad(i, 'More than 10 keys held at once');
+      } else if (s.t === 'up') {
+        if (!down.delete(s.key)) bad(i, 'This key isn’t held down here', true);
+      } else if (s.t === 'wait') { time(i, s.ms, 'Wait', s.lean); timed = true;
+      } else if (s.t === 'loop') { range(i, s.n, 1, 65535, 'Repeat count'); stack.push(i);
+      } else if (s.t === 'chance') { range(i, [s.p, s.p], 0, 100, 'Chance'); stack.push(i);
+      } else if (s.t === 'end') { if (!stack.length) bad(i, 'This “End” has no matching start'); else stack.pop();
+      } else bad(i, 'Unknown step');
+      if (stack.length > MAX_DEPTH - 1) bad(i, 'Too many blocks inside each other');
+    });
+    stack.forEach(i => bad(i, 'This block has no “End”'));
+    down.forEach((i) => bad(i, 'This key is never released, so it stays down until the script ends', true));
+    // With no wait that always runs, a repeating script could send keys flat out.
+    if (st.length && !out.some(p => !p.warn)) {
+      let d = 0, sure = false;
+      st.forEach(s => { if (s.t === 'chance') d++; else if (s.t === 'end') { if (d) d--; } else if (!d && (s.t === 'press' || s.t === 'wait')) sure = true; else if (s.t === 'loop' && d) d++; });
+      if (!timed || !sure) bad(-1, 'Add a key press or wait outside the “chance” blocks, so repeats can’t run with no delay');
+    }
+    if (!(script.minutes >= 0.1 && script.minutes <= 240)) bad(-1, 'Session length must be between 0.1 and 240 minutes');
+    return out;
+  }
+
+  // lean: -31 (strongly shorter) to 31 (strongly longer); 0 uses the session setting
+  const flagsFor = (script, lean = 0) => (script.prime ? 1 : 0) | (script.natural ? 2 : 0) | (lean < 0 ? 4 : 0) | Math.abs(lean) << 3;
+  function encode(script) {
+    const times = [], ix = new Map(), ops = [], fixes = [], stack = [];
+    const wait = (r, lean) => { const f = flagsFor(script, lean), k = [...r, f].join(); if (!ix.has(k)) { ix.set(k, times.length); times.push([...r, f]); } ops.push(3, ix.get(k)); };
+    const u = k => byCode.get(k)[1], w = n => [n >> 8, n & 255];
+    if (script.repeat) ops.push(4, 0, 0, 0, 0);
+    for (const s of script.steps) {
+      if (s.t === 'press') { ops.push(1, u(s.key)); wait(s.hold, s.holdLean); ops.push(2, u(s.key)); wait(s.gap, s.gapLean); }
+      else if (s.t === 'down') ops.push(1, u(s.key));
+      else if (s.t === 'up') ops.push(2, u(s.key));
+      else if (s.t === 'wait') wait(s.ms, s.lean);
+      else if (s.t === 'loop') { stack.push(null); ops.push(4, ...w(s.n[0]), ...w(s.n[1])); }
+      else if (s.t === 'chance') { stack.push(ops.length + 2); ops.push(6, s.p, 0, 0); }
+      else { const at = stack.pop(); if (at == null) ops.push(5); else { ops.push(7); fixes.push([at, ops.length]); } }
+    }
+    if (script.repeat) ops.push(5);
+    ops.push(0);
+    const base = 1 + times.length * 5;
+    for (const [at, to] of fixes) [ops[at], ops[at + 1]] = w(to + base);
+    const bytes = Uint8Array.from([times.length, ...times.flatMap(r => [...w(r[0]), ...w(r[1]), r[2]]), ...ops]);
+    return { bytes, ranges: times.length, tooBig: bytes.length > BUF || times.length > MAX_TIMES };
+  }
+
+  // The keyboard's engine, step for step (engine.c). Used by the preview and the demo keyboard.
+  class Engine {
+    constructor(onKey) { this.onKey = onKey; this.state = 0; this.reason = 0; this.elapsed = 0; this.presses = 0; this.limit = 0; this.buf = new Uint8Array(BUF); }
+    rd(p) { return this.buf[p] << 8 | this.buf[p + 1]; }
+    rnd() { let r = this.rng; r ^= r << 13; r ^= r >>> 17; r ^= r << 5; return (this.rng = r >>> 0); }
+    pick(lo, hi, f) {
+      const span = hi - lo + 1, lean = f >> 3; let v;
+      if (lean) {
+        v = this.rnd() % span; let n = lean >> 2; if ((lean & 3) && (this.rnd() & 3) < (lean & 3)) n++;
+        while (n--) { const x = this.rnd() % span; if (f & 4 ? x < v : x > v) v = x; }
+      } else if (f & 2) v = Math.floor((this.rnd() % span + this.rnd() % span + this.rnd() % span + 1) / 3); else v = this.rnd() % span;
+      v += lo;
+      if (f & 1) for (let d = 0; d < span; d++) { if (v >= lo + d && isPrime(v - d)) return v - d; if (v + d <= hi && isPrime(v + d)) return v + d; }
+      return v;
+    }
+    load(bytes, limitMs) { this.buf.set(bytes); this.limit = limitMs; this.state = 1; this.reason = 0; this.elapsed = this.presses = 0; }
+    start(now, delay, seed) {
+      this.rng = (seed >>> 0) || 0x1234567; this.pc = 1 + this.buf[0] * 5; this.stack = []; this.held = []; this.waiting = false;
+      this.elapsed = this.presses = 0; this.reason = 0; this.t0 = now + delay; this.tKey = this.t0 - 4; this.tRef = this.t0; this.state = 2;
+    }
+    stop(reason) { if (this.state < 2) return; this.state = 1; this.reason = reason; while (this.held.length) this.onKey(this.held.pop(), false, this.elapsed); }
+    // Returns the next time (ms) at which anything can happen.
+    tick(now) {
+      if (this.state === 2) { if (now < this.t0) return this.t0; this.state = 3; }
+      if (this.state !== 3) return Infinity;
+      this.elapsed = now - this.t0;
+      const end = this.t0 + this.limit;
+      if (this.elapsed >= this.limit) { this.elapsed = this.limit; this.stop(2); return Infinity; }
+      if (this.waiting) { if (now < this.tNext) return Math.min(this.tNext, end); this.waiting = false; this.tRef = now; }
+      for (let n = 16; n; n--) {
+        const b = this.buf, op = b[this.pc];
+        if (op === 1 || op === 2) {
+          if (now - this.tKey < 4) return now + 1;
+          const k = b[this.pc + 1], i = this.held.indexOf(k);
+          if (op === 1 && i < 0) { if (this.held.length === 10) { this.stop(6); return Infinity; } this.held.push(k); this.presses++; this.onKey(k, true, this.elapsed); }
+          if (op === 2 && i >= 0) { const last = this.held.pop(); if (i < this.held.length) this.held[i] = last; this.onKey(k, false, this.elapsed); }
+          this.tKey = this.tRef = now; this.pc += 2; return now + 1;
+        } else if (op === 3) {
+          const t = 1 + b[this.pc + 1] * 5; this.tNext = this.tRef + this.pick(this.rd(t), this.rd(t + 2), b[t + 4]);
+          this.waiting = true; this.pc += 2; return Math.min(Math.max(this.tNext, now + 1), end);
+        } else if (op === 4) {
+          const lo = this.rd(this.pc + 1), hi = this.rd(this.pc + 3); this.pc += 5;
+          this.stack.push({ body: this.pc, left: lo ? this.pick(lo, hi, 0) : 0 });
+        } else if (op === 5) { const s = this.stack[this.stack.length - 1]; if (s.left === 0 || --s.left) this.pc = s.body; else { this.stack.pop(); this.pc++; } }
+        else if (op === 6) this.pc = this.rnd() % 100 < b[this.pc + 1] ? this.pc + 4 : this.rd(this.pc + 2);
+        else if (op === 7) this.pc++;
+        else { this.stop(1); return Infinity; }
+      }
+      return now + 1;
+    }
+  }
+  function sample(script, r, lean, n = 8000) { const e = new Engine(() => {}); e.rng = 12345; const f = flagsFor(script, lean); return Array.from({ length: n }, () => e.pick(r[0], r[1], f)); }
+  function simulate(bytes, limitMs, seed, stopAt = Infinity) {
+    const ev = [], e = new Engine((k, d, t) => ev.push([t, k, d])); e.load(bytes, limitMs); e.start(0, 0, seed);
+    for (let now = 0; now < Infinity;) { if (now >= stopAt) { e.elapsed = stopAt; e.stop(3); break; } now = Math.min(e.tick(now), e.state >= 2 ? stopAt : Infinity); }
+    return { events: ev, elapsed: e.elapsed, presses: e.presses, reason: e.reason };
+  }
+
+  // Recorded [ms, code, isDown] events -> steps, with delays widened by ±spread %.
+  function fromRecording(ev, spread) {
+    const r = ms => { ms = Math.max(1, Math.min(60000, Math.round(ms))); return [Math.max(1, Math.round(ms * (1 - spread / 100))), Math.max(1, Math.round(ms * (1 + spread / 100)))]; };
+    const seen = new Set(), clean = [];
+    for (const [t, k, d] of ev) { if (!byCode.has(k) || d === seen.has(k)) continue; d ? seen.add(k) : seen.delete(k); clean.push([t, k, d]); }
+    const end = clean.length ? clean[clean.length - 1][0] : 0;
+    seen.forEach(k => clean.push([end + 50, k, false]));
+    const steps = [];
+    for (let i = 0; i < clean.length; i++) {
+      const [t, k, d] = clean[i], n = clean[i + 1], nn = clean[i + 2];
+      if (d && n && n[1] === k && !n[2]) { steps.push({ t: 'press', key: k, hold: r(n[0] - t), gap: r(nn ? nn[0] - n[0] : 250) }); i++; }
+      else { steps.push({ t: d ? 'down' : 'up', key: k }); if (n) steps.push({ t: 'wait', ms: r(n[0] - t) }); }
+    }
+    return steps;
+  }
+  return { BUF, MAX_TIMES, KEYS, byCode, byUsage, isPrime, crc16, check, encode, Engine, sample, simulate, fromRecording };
+})();
+if (typeof module !== 'undefined') module.exports = KS;
+
+// Promise 87 key positions (row*32+column) -> default key names. Generated from QMK.
+const KEYPOS = {"0": "Esc", "1": "F1", "2": "F2", "3": "F3", "4": "F4", "5": "F5", "6": "F6", "7": "F7", "8": "F8", "9": "F9", "10": "F10", "11": "F11", "12": "F12", "13": "F13", "14": "Print Screen", "15": "Scroll Lock", "16": "Pause", "32": "`", "33": "1", "34": "2", "35": "3", "36": "4", "37": "5", "38": "6", "39": "7", "40": "8", "41": "9", "42": "0", "43": "-", "44": "=", "45": "Backspace", "109": "Backspace", "46": "Insert", "47": "Home", "48": "Page Up", "64": "Tab", "65": "Q", "66": "W", "67": "E", "68": "R", "69": "T", "70": "Y", "71": "U", "72": "I", "73": "O", "74": "P", "75": "[", "76": "]", "77": "\\", "78": "Delete", "79": "End", "80": "Page Down", "96": "Caps Lock", "97": "A", "98": "S", "99": "D", "100": "F", "101": "G", "102": "H", "103": "J", "104": "K", "105": "L", "106": ";", "107": "'", "108": "Enter", "128": "Left Shift", "129": "Left Shift", "130": "Z", "131": "X", "132": "C", "133": "V", "134": "B", "135": "N", "136": "M", "137": ",", "138": ".", "139": "/", "140": "Right Shift", "141": "Right Shift", "143": "Up", "160": "Left Ctrl", "161": "Left Win", "162": "Left Alt", "165": "Space", "166": "Space", "167": "Space", "171": "Right Alt", "172": "Fn", "173": "Right Ctrl / Fn", "174": "Left", "175": "Down", "176": "Right"};
+// Board drawing: [x, y, width, cap text, key name]. Generated from QMK.
+const BOARD = [[0, 0, 1, "Esc", "Esc"], [1.25, 0, 1, "F1", "F1"], [2.25, 0, 1, "F2", "F2"], [3.25, 0, 1, "F3", "F3"], [4.25, 0, 1, "F4", "F4"], [5.5, 0, 1, "F5", "F5"], [6.5, 0, 1, "F6", "F6"], [7.5, 0, 1, "F7", "F7"], [8.5, 0, 1, "F8", "F8"], [9.75, 0, 1, "F9", "F9"], [10.75, 0, 1, "F10", "F10"], [11.75, 0, 1, "F11", "F11"], [12.75, 0, 1, "F12", "F12"], [14, 0, 1, "F13", "F13"], [15.25, 0, 1, "PrtSc", "Print Screen"], [16.25, 0, 1, "ScrLk", "Scroll Lock"], [17.25, 0, 1, "Pause", "Pause"], [0, 1.25, 1, "`", "`"], [1, 1.25, 1, "1", "1"], [2, 1.25, 1, "2", "2"], [3, 1.25, 1, "3", "3"], [4, 1.25, 1, "4", "4"], [5, 1.25, 1, "5", "5"], [6, 1.25, 1, "6", "6"], [7, 1.25, 1, "7", "7"], [8, 1.25, 1, "8", "8"], [9, 1.25, 1, "9", "9"], [10, 1.25, 1, "0", "0"], [11, 1.25, 1, "-", "-"], [12, 1.25, 1, "=", "="], [13, 1.25, 2, "Backspace", "Backspace"], [15.25, 1.25, 1, "Ins", "Insert"], [16.25, 1.25, 1, "Home", "Home"], [17.25, 1.25, 1, "PgUp", "Page Up"], [0, 2.25, 1.5, "Tab", "Tab"], [1.5, 2.25, 1, "Q", "Q"], [2.5, 2.25, 1, "W", "W"], [3.5, 2.25, 1, "E", "E"], [4.5, 2.25, 1, "R", "R"], [5.5, 2.25, 1, "T", "T"], [6.5, 2.25, 1, "Y", "Y"], [7.5, 2.25, 1, "U", "U"], [8.5, 2.25, 1, "I", "I"], [9.5, 2.25, 1, "O", "O"], [10.5, 2.25, 1, "P", "P"], [11.5, 2.25, 1, "[", "["], [12.5, 2.25, 1, "]", "]"], [13.5, 2.25, 1.5, "\\", "\\"], [15.25, 2.25, 1, "Del", "Delete"], [16.25, 2.25, 1, "End", "End"], [17.25, 2.25, 1, "PgDn", "Page Down"], [0, 3.25, 1.75, "Caps Lock", "Caps Lock"], [1.75, 3.25, 1, "A", "A"], [2.75, 3.25, 1, "S", "S"], [3.75, 3.25, 1, "D", "D"], [4.75, 3.25, 1, "F", "F"], [5.75, 3.25, 1, "G", "G"], [6.75, 3.25, 1, "H", "H"], [7.75, 3.25, 1, "J", "J"], [8.75, 3.25, 1, "K", "K"], [9.75, 3.25, 1, "L", "L"], [10.75, 3.25, 1, ";", ";"], [11.75, 3.25, 1, "'", "'"], [12.75, 3.25, 2.25, "Enter", "Enter"], [0, 4.25, 2.25, "Shift", "Left Shift"], [2.25, 4.25, 1, "Z", "Z"], [3.25, 4.25, 1, "X", "X"], [4.25, 4.25, 1, "C", "C"], [5.25, 4.25, 1, "V", "V"], [6.25, 4.25, 1, "B", "B"], [7.25, 4.25, 1, "N", "N"], [8.25, 4.25, 1, "M", "M"], [9.25, 4.25, 1, ",", ","], [10.25, 4.25, 1, ".", "."], [11.25, 4.25, 1, "/", "/"], [12.25, 4.25, 2.75, "Shift", "Right Shift"], [16.25, 4.25, 1, "↑", "Up"], [0, 5.25, 1.5, "Ctrl", "Left Ctrl"], [1.5, 5.25, 1, "Win", "Left Win"], [2.5, 5.25, 1.5, "Alt", "Left Alt"], [4, 5.25, 7, "", "Space"], [11, 5.25, 1.5, "AltGr", "AltGr (Right Alt)"], [12.5, 5.25, 1, "Fn", "Fn"], [13.5, 5.25, 1.5, "Ctrl", "Right Ctrl"], [15.25, 5.25, 1, "←", "Left"], [16.25, 5.25, 1, "↓", "Down"], [17.25, 5.25, 1, "→", "Right"]];
+
+// Talks to the keyboard. HidLink = real keyboard, DemoLink = a pretend one that answers the same commands.
+const CH = 0x4B, SET = 7, GET = 8, V = { WRITE: 1, COMMIT: 2, START: 3, STOP: 4, LEARN: 5, INFO: 16, STATUS: 17, READ: 18 };
+const ERR = ['', 'The keyboard is already running a script.', 'The script doesn’t fit on the keyboard.', 'The script was damaged on the way to the keyboard. Try again.', 'The keyboard rejected the script.', 'There’s no script on the keyboard.'];
+const b16 = n => [n >> 8 & 255, n & 255], b32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255];
+
+class HidLink {
+  static filters = [{ usagePage: 0xFF60, usage: 0x61 }];
+  static async pick(ask) {
+    const list = ask ? await navigator.hid.requestDevice({ filters: HidLink.filters }) : await navigator.hid.getDevices();
+    return list.find(d => d.collections.some(c => c.usagePage === 0xFF60 && c.usage === 0x61));
+  }
+  constructor(dev) { this.dev = dev; this.name = dev.productName || 'Keyboard'; }
+  async open(onReport) { if (!this.dev.opened) await this.dev.open(); this.fn = e => onReport(new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength)); this.dev.addEventListener('inputreport', this.fn); }
+  send(bytes) { return this.dev.sendReport(0, bytes); }
+  async close() { this.dev.removeEventListener('inputreport', this.fn); await this.dev.close(); }
+}
+
+class DemoLink {
+  constructor(onKey) { this.name = 'Demo keyboard'; this.demo = true; this.eng = new KS.Engine((k, d) => onKey(k, d)); this.stop = 16; this.start = 15; this.learn = 0; this.len = this.crc = 0; }
+  async open(onReport) { this.reply = onReport; this.timer = setInterval(() => this.run(), 4); }
+  run() { const now = Math.floor(performance.now()); for (let t = this.at || now; t <= now;) { const n = this.eng.tick(t); this.at = n; if (n > now) break; t = n; } this.at = now; }
+  pressStop() { this.eng.stop(3); }
+  async close() { clearInterval(this.timer); this.eng.stop(4); }
+  async send(inp) {
+    const r = Uint8Array.from(inp), d = r.subarray(3), e = this.eng, u16 = i => d[i] << 8 | d[i + 1], u32 = i => (u16(i) << 16 | u16(i + 2)) >>> 0;
+    const busy = e.state >= 2, now = Math.floor(performance.now());
+    if (r[0] === SET && r[2] === V.WRITE) { if (busy) d[0] = 1; else { e.state = 0; e.buf.set(d.slice(3, 3 + d[2]), u16(0)); d[0] = 0; } }
+    else if (r[0] === SET && r[2] === V.COMMIT) { const n = u16(0), b = e.buf.slice(0, n); if (KS.crc16(b) !== u16(2)) d[0] = 3; else { this.len = n; this.crc = u16(2); e.load(b, u32(4) * 1000); d[0] = 0; } }
+    else if (r[0] === SET && r[2] === V.START) { if (busy) d[0] = 1; else if (!e.state) d[0] = 5; else { this.at = now; e.start(now, u16(0), u32(2)); d[0] = 0; } }
+    else if (r[0] === SET && r[2] === V.STOP) { e.stop(4); d[0] = 0; }
+    else if (r[0] === SET && r[2] === V.LEARN) { d[0] = 0; }
+    else if (r[2] === V.INFO) { d[0] = 2; [d[1], d[2]] = b16(KS.BUF); }
+    else if (r[2] === V.STATUS) d.set([e.state, e.reason, ...b32(e.elapsed), ...b32(e.presses), ...b32(e.limit), ...b16(this.len), ...b16(this.crc), this.stop, this.start, 0]);
+    else if (r[2] === V.READ) d.set(e.buf.slice(u16(0), u16(0) + d[2]), 3);
+    setTimeout(() => this.reply(r), 1);
+  }
+}
+
+class Keyboard {
+  constructor(link) { this.link = link; this.name = link.name; this.chain = Promise.resolve(); }
+  async open() {
+    await this.link.open(r => { const w = this.wait; if (w && r[1] === CH && r[2] === w.v && (r[0] === w.c || r[0] === 0xFF)) { this.wait = null; w.ok(r); } });
+    const r = await this.ask(GET, V.INFO);
+    if (r[0] === 0xFF) throw new Error('NOADDON');
+    if (r[3] !== 2) throw new Error('The add-on on this keyboard is a different version from this app. Flash the firmware file that came with this app.');
+  }
+  // One request at a time; each waits for its own reply.
+  ask(c, v, data = []) {
+    const go = () => new Promise((ok, no) => {
+      const out = new Uint8Array(32); out.set([c, CH, v, ...data]);
+      const t = setTimeout(() => { this.wait = null; no(new Error('The keyboard didn’t answer.')); }, 800);
+      this.wait = { c, v, ok: r => { clearTimeout(t); ok(r); } };
+      this.link.send(out).catch(e => { clearTimeout(t); this.wait = null; no(e); });
+    });
+    const p = this.chain.then(go, go); this.chain = p.catch(() => {}); return p;
+  }
+  async set(v, data) { const r = await this.ask(SET, v, data); if (r[0] === 0xFF || r[3]) throw new Error(ERR[r[3]] || 'The keyboard refused that.'); }
+  async upload(bytes, limitS) {
+    for (let i = 0; i < bytes.length; i += 26) { const p = bytes.slice(i, i + 26); await this.set(V.WRITE, [...b16(i), p.length, ...p]); }
+    for (let i = 0; i < bytes.length; i += 26) {
+      const n = Math.min(26, bytes.length - i), r = await this.ask(GET, V.READ, [...b16(i), n]);
+      for (let j = 0; j < n; j++) if (r[6 + j] !== bytes[i + j]) throw new Error(ERR[3]);
+    }
+    await this.set(V.COMMIT, [...b16(bytes.length), ...b16(KS.crc16(bytes)), ...b32(limitS)]);
+  }
+  start(delayMs) { const s = crypto.getRandomValues(new Uint8Array(4)); return this.set(V.START, [...b16(delayMs), ...s]); }
+  // Sent at once, without queueing behind other requests.
+  stop() { const out = new Uint8Array(32); out.set([SET, CH, V.STOP]); return this.link.send(out); }
+  learn(role) { return this.set(V.LEARN, [role]); }
+  async status() {
+    const r = await this.ask(GET, V.STATUS), d = r.subarray(3), u16 = i => d[i] << 8 | d[i + 1], u32 = i => (u16(i) << 16 | u16(i + 2)) >>> 0;
+    return { state: d[0], reason: d[1], elapsed: u32(2), presses: u32(6), limit: u32(10), len: u16(14), crc: u16(16), stopPos: d[18], startPos: d[19], learn: d[20] };
+  }
+  close() { return this.link.close().catch(() => {}); }
+}
+
+// The Simulate view: plays a whole session at high speed with the same engine as the keyboard.
+const PLAY = document.body.classList.contains('play');
+const sim = (() => {
+  const g = id => document.getElementById(id), name = u => KS.byUsage.get(u)[2], sec = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
+  const clock = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  let run = null, holds = [], t = 0, prev = 0, playing = false, speed = 60, raf = 0, last = 0, key = 0, limit = 0, stopped = false, caps = [];
+  const NS = 'http://www.w3.org/2000/svg', el = (n, a, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; parent.append(e); return e; };
+
+  for (const [x, y, w, cap, full] of BOARD) {
+    const U = 40, k = el('g', {}, g('board')), stop = full === 'Pause';
+    el('rect', { x: x * U + 2, y: y * U + 2, width: w * U - 4, height: U - 4, rx: 5 }, k); el('text', { x: (x + w / 2) * U, y: y * U + 25 }, k, stop ? 'STOP' : cap);
+    if (stop) { k.setAttribute('class', 'stop'); k.onclick = () => stopNow(); }
+    caps.push({ el: k, usage: KS.KEYS.find(z => z[2] === full)?.[1], stop });
+  }
+  for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }
+  const marks = () => { for (const b of g('speeds').children) { b.classList.toggle('on', +b.dataset.s === speed); b.setAttribute('aria-pressed', +b.dataset.s === speed); } };
+
+  // Turn key events into holds. "cut" = ended by the time limit or stop key, not by the script.
+  function toHolds(r) {
+    const on = {}, out = [], lastUp = {};
+    for (const [at, k, d] of r.events) if (d) on[k] = at; else { out.push({ k, a: on[k], b: at, lift: k in lastUp ? on[k] - lastUp[k] : null, cut: at === r.elapsed && r.reason !== 1 }); lastUp[k] = at; delete on[k]; }
+    return out.sort((x, y) => x.a - y.a);
+  }
+  function load(stopAt) { run = KS.simulate(enc.bytes, limit, seed, stopAt); holds = toHolds(run); }
+  function reset() {
+    playing = false; cancelAnimationFrame(raf); t = prev = 0; stopped = false;
+    const ok = enc && !enc.tooBig; g('simBad').hidden = ok; g('simBody').hidden = !ok; if (!ok) return;
+    limit = Math.round(cur.minutes * 60) * 1000; load(); g('simMsg').textContent = ''; g('simMsg').className = 'muted'; g('manyOut').textContent = 'Checks the same limits over 100 different random sessions.';
+    const used = [...new Set(run.events.map(e => e[1]))]; if (!used.includes(key)) key = used[0];
+    g('simKey').replaceChildren(...used.map(u => new Option(name(u), u, false, u === key)));
+    for (const c of caps) c.el.classList.toggle('used', used.includes(c.usage));
+    g('scrub').max = run.elapsed; setRules(); marks(); drawHolds(); paint();
+  }
+  function setRules() { // your own limits if you've set them, otherwise the script's range
+    let r = cur.rules; const s = cur.steps.find(s => s.t === 'press' && KS.byCode.get(s.key)[1] === key);
+    if (!r) { const [a, b] = s ? s.hold : [0, 1000]; r = [a, a + (b - a) * .6, b].map(x => +(x / 1000).toPrecision(3)); }
+    r.forEach((v, i) => g('r' + i).value = v);
+  }
+  const rules = () => [0, 1, 2].map(i => (+g('r' + i).value || 0) * 1000);
+  function paint() {
+    const inFrame = x => x > prev && x <= t, held = new Set(), up = new Set(), tapped = new Set();
+    for (const h of holds) { if (h.a > t) break; if (h.b > t) held.add(h.k); if (inFrame(h.b)) up.add(h.k); if (inFrame(h.a)) tapped.add(h.k); }
+    // Show quick taps and lifts for one frame even when they fall between frames.
+    for (const c of caps) if (c.usage && !c.stop) c.el.classList.toggle('on', held.has(c.usage) ? !(up.has(c.usage) && playing) : playing && tapped.has(c.usage));
+    const mine = holds.filter(h => h.k === key && h.a <= t), done = mine.filter(h => h.b <= t && !h.cut), len = done.map(h => h.b - h.a), avg = v => v.length ? sec(v.reduce((a, b) => a + b, 0) / v.length) : '–', lifts = mine.map(h => h.lift).filter(x => x != null);
+    const down = mine.reduce((a, h) => a + Math.min(h.b, t) - h.a, 0), now = held.has(key) ? sec(t - mine[mine.length - 1].a) : 'Up';
+    g('figs').innerHTML = [[holds.filter(h => h.a <= t).length.toLocaleString(), 'presses, all keys'], [done.length.toLocaleString(), 'full holds'], [now, 'held right now'], [avg(len), 'average hold'], [len.length ? sec(Math.min(...len)) : '–', 'shortest'], [len.length ? sec(Math.max(...len)) : '–', 'longest'], [avg(lifts), 'average time up'], [t ? Math.round(down / t * 100) + '%' : '–', 'of the time held']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+    const [lo, mid, hi] = rules(), n = f => len.filter(f).length, pct = x => len.length ? ` (${Math.round(x / len.length * 100)}%)` : '';
+    const out = (i, x, cls, p) => { g('o' + i).textContent = x ? x.toLocaleString() + (p ? pct(x) : ' holds') : 'none'; g('o' + i).className = len.length ? cls : ''; };
+    const a = n(x => x < lo), b = n(x => x > mid), c = n(x => x > hi); out(0, a, a ? 'over' : 'good'); out(1, b, '', 1); out(2, c, c ? 'over' : 'good');
+    g('scrub').value = t; g('clock').textContent = `${clock(t)} / ${clock(limit)}`; g('play').textContent = playing ? 'Pause' : t >= run.elapsed ? 'Play again' : 'Play'; g('simStop').disabled = g('skip').disabled = t >= run.elapsed;
+    g('head')?.setAttribute('width', g('holds')._x ? g('holds')._x(t) : 0); prev = t;
+  }
+  function drawHolds() {
+    const s = g('holds'), W = s.clientWidth, H = 150, L = 40; if (!W || !run) return; s.replaceChildren(); s.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const mine = holds.filter(h => h.k === key), top = Math.max(1, ...mine.map(h => h.b - h.a)) * 1.12, x = ms => L + ms / limit * (W - L - 8), y = ms => 124 - ms / top * 118; s._x = x;
+    const cp = el('clipPath', { id: 'seen' }, s); el('rect', { id: 'head', x: 0, y: 0, width: x(t), height: H }, cp);
+    for (let i = 0; i < 3; i++) { const v = top * i / 2.24; el('line', { x1: L, x2: W - 8, y1: y(v), y2: y(v), stroke: '#2a2a33' }, s); el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, s, i ? (top > 3000 ? (v / 1000).toFixed(0) + ' s' : (v / 1000).toFixed(2)) : '0'); }
+    for (let i = 0; i <= 6; i++) el('text', { x: x(limit * i / 6), y: 144, 'text-anchor': i === 6 ? 'end' : i ? 'middle' : 'start' }, s, clock(limit * i / 6));
+    const bars = c => { const G = el('g', c, s); for (const h of mine) { const w = x(h.b) - x(h.a); el('rect', { x: x(h.a), y: y(h.b - h.a), width: Math.max(1, w - (w > 4 ? 1.5 : 0)), height: 124 - y(h.b - h.a), fill: h.cut ? '#ff8a8a' : '#00b4ff' }, G); } };
+    bars({ opacity: .16 }); bars({ 'clip-path': 'url(#seen)' });
+  }
+  function frame(now) { if (!playing) return; t = Math.min(run.elapsed, t + Math.min(100, now - last) * speed); last = now; if (t >= run.elapsed) finish(); else { paint(); raf = requestAnimationFrame(frame); } }
+  function finish() { t = run.elapsed; playing = false; cancelAnimationFrame(raf); paint(); if (!stopped) { const c = holds.filter(h => h.cut); g('simMsg').textContent = (run.reason === 1 ? 'The script finished.' : 'Time’s up. Every key was released.') + (c.length ? ` The last hold was cut to ${sec(c[c.length - 1].b - c[c.length - 1].a)} by the time limit, so it isn’t counted below.` : ''); } }
+  function stopNow() {
+    if (!run || t >= run.elapsed) return; stopped = true; t = Math.max(1, Math.floor(t)); load(t); playing = false; cancelAnimationFrame(raf); g('scrub').max = run.elapsed; drawHolds(); paint();
+    const c = holds.filter(h => h.cut); g('simMsg').className = 'stopped'; g('simMsg').textContent = `Stop key pressed at ${clock(t)}. ` + (c.length ? `${c.map(h => name(h.k)).join(' and ')} released at once, after ${sec(c[0].b - c[0].a)}.` : 'No keys were down.');
+  }
+  function play() { if (playing) { playing = false; paint(); return; } if (t >= run.elapsed) reset(); playing = true; last = performance.now(); g('simMsg').textContent = ''; raf = requestAnimationFrame(frame); paint(); }
+  g('play').onclick = play; g('simStop').onclick = stopNow; g('skip').onclick = finish; g('again').onclick = () => { seed = Math.random() * 2 ** 32 >>> 0; const was = playing; reset(); if (was) play(); };
+  g('scrub').oninput = () => { t = prev = +g('scrub').value; paint(); };
+  g('simKey').onchange = () => { key = +g('simKey').value; setRules(); drawHolds(); paint(); };
+  for (const i of [0, 1, 2]) g('r' + i).onchange = () => { cur.rules = rules().map(x => x / 1000); save(); paint(); };
+  g('many').onclick = () => {
+    const len = [], counts = []; for (let i = 0; i < 100; i++) { const r = KS.simulate(enc.bytes, limit, Math.random() * 2 ** 32 >>> 0), h = toHolds(r).filter(h => h.k === key && !h.cut); counts.push(h.length); for (const x of h) len.push(x.b - x.a); }
+    if (!len.length) return g('manyOut').textContent = 'No full holds in these sessions.'; const [lo, mid, hi] = rules(), n = f => len.filter(f).length, S = v => v.reduce((a, b) => Math.min(a, b)), M = v => v.reduce((a, b) => Math.max(a, b)), no = x => x ? x.toLocaleString() : 'None';
+    g('manyOut').textContent = `${len.length.toLocaleString()} holds, ${S(counts).toLocaleString()}–${M(counts).toLocaleString()} per session. Shortest ${sec(S(len))}, longest ${sec(M(len))}. ${no(n(x => x < lo))} under ${lo / 1000} s, ${no(n(x => x > hi)).toLowerCase()} over ${hi / 1000} s, ${Math.round(n(x => x > mid) / len.length * 100)}% over ${mid / 1000} s.`;
+  };
+  addEventListener('keydown', e => { if (view === 'sim' && e.code === 'Pause' && playing) { e.preventDefault(); stopNow(); } });
+  return { reset, drawHolds, pause() { playing = false; } };
+})();
+function show(v) { view = v; $('editView').hidden = v !== 'edit'; $('simView').hidden = v !== 'sim'; for (const [b, x] of [['tabEdit', 'edit'], ['tabSim', 'sim']]) { $(b).classList.toggle('on', v === x); $(b).setAttribute('aria-pressed', v === x); } }
+document.getElementById('tabEdit').onclick = () => { sim.pause(); show('edit'); refresh(); }; document.getElementById('tabSim').onclick = () => { show('sim'); refresh(); };
+
+const $ = id => document.getElementById(id), copyOf = o => JSON.parse(JSON.stringify(o));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('keyscript.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('keyscript.' + k, JSON.stringify(v)); } catch { } } };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const press = (key, hold = [70, 130], gap = [200, 450]) => ({ t: 'press', key, hold, gap });
+const blank = (name, steps = []) => ({ id: uid(), name, steps, minutes: 30, delay: 5, repeat: true, natural: true, prime: false });
+const example = () => blank('Example', [press('KeyA', [70, 130], [400, 900]), { t: 'loop', n: [2, 4] }, press('Space', [60, 120], [150, 350]), { t: 'end' }, { t: 'chance', p: 15 }, { t: 'wait', ms: [2000, 6000] }, { t: 'end' }]);
+
+let scripts = store.get('scripts', null), cur, sel = new Set(), anchor = null, clip = store.get('clip', []), undo = [], redo = [], seed = 1;
+if (!Array.isArray(scripts) || !scripts.length) scripts = PLAY ? [{ ...blank('AltGr hold', [{ ...press('AltRight', [5100, 29500], [550, 950]), holdLean: 10, gapLean: 0 }]), rules: [5, 20, 30] }, example()] : [example()];
+cur = scripts.find(s => s.id === store.get('cur')) || scripts[0];
+let kb = null, st = null, busy = false, learning = 0, learnFrom = 0;
+const active = () => !!st && st.state >= 2;
+
+// ---------- editing
+function change(fn, keep) { undo.push(JSON.stringify(cur)); if (undo.length > 200) undo.shift(); redo = []; fn(); if (!keep) render(); else refresh(); save(); }
+function save() { store.set('scripts', scripts); store.set('cur', cur.id); }
+function swap(from, to) { if (!from.length) return; to.push(JSON.stringify(cur)); const s = JSON.parse(from.pop()); scripts[scripts.indexOf(cur)] = s; cur = s; sel.clear(); render(); save(); }
+function open(s) { cur = s; sel.clear(); undo = []; redo = []; render(); save(); }
+const pairOf = i => { // matching start/end of a block
+  const s = cur.steps, isStart = t => t === 'loop' || t === 'chance'; let d = 0;
+  if (isStart(s[i].t)) { for (let j = i; j < s.length; j++) { if (isStart(s[j].t)) d++; if (s[j].t === 'end' && !--d) return j; } }
+  if (s[i].t === 'end') { for (let j = i; j >= 0; j--) { if (s[j].t === 'end') d++; if (isStart(s[j].t) && !--d) return j; } }
+  return -1;
+};
+const selected = whole => { // whole = include everything inside selected blocks
+  const r = new Set(sel); for (const i of sel) { const p = pairOf(i); if (p < 0) continue; if (whole) for (let j = Math.min(i, p); j <= Math.max(i, p); j++) r.add(j); else r.add(p); }
+  return [...r].sort((a, b) => a - b);
+};
+function insert(steps, at) { if (at == null) at = sel.size ? Math.max(...sel) + 1 : cur.steps.length; cur.steps.splice(at, 0, ...copyOf(steps)); sel = new Set(steps.map((_, i) => at + i)); anchor = at; }
+function add(t) {
+  change(() => {
+    if (t === 'loop' || t === 'chance') {
+      const a = t === 'loop' ? { t, n: [2, 4] } : { t, p: 20 };
+      if (sel.size) { const w = selected(true), lo = w[0], hi = w[w.length - 1]; cur.steps.splice(hi + 1, 0, { t: 'end' }); cur.steps.splice(lo, 0, a); sel = new Set([lo]); }
+      else { insert([a, { t: 'end' }]); sel = new Set([Math.min(...sel)]); }
+    } else insert([t === 'press' ? press('KeyA') : t === 'wait' ? { t, ms: [500, 1000] } : { t, key: 'ShiftLeft' }]);
+  });
+  document.querySelector('.step.sel')?.scrollIntoView({ block: 'nearest' });
+}
+// "Tune" panel: leans a range shorter or longer and shows what that does.
+const tuned = new WeakSet(), showMs = ms => ms >= 1000 ? +(ms / 1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
+function tuner(s, name, rk, lk) {
+  const box = document.createElement('div'); box.className = 'tuner';
+  box.innerHTML = `<b></b><label>Shorter <input type="range" min="-31" max="31" step="1"> Longer</label><svg width="150" height="34" viewBox="0 0 150 34" aria-hidden="true"></svg><span class="muted"><span class="avg"></span> <span class="pct"></span> are over <input type="number" min="0" step="any"> sec</span>`;
+  const [slide, over] = box.querySelectorAll('input'), r = () => s[rk]; box.querySelector('b').textContent = name; slide.value = s[lk] || 0; slide.setAttribute('aria-label', name + ': favor shorter or longer');
+  over.setAttribute('aria-label', name + ': compare with this many seconds'); over.value = +((r()[0] + (r()[1] - r()[0]) * .6) / 1000).toPrecision(2);
+  box.draw = () => {
+    if (!r().every(Number.isInteger) || r()[0] > r()[1] || r()[0] < 1 || r()[1] > 65535) return;
+    const v = KS.sample(cur, r(), +slide.value), bins = new Array(25).fill(0), span = r()[1] - r()[0] + 1; for (const x of v) bins[Math.floor((x - r()[0]) / span * 25)]++;
+    const top = Math.max(...bins); box.querySelector('svg').innerHTML = bins.map((n, i) => `<rect x="${i * 6}" y="${34 - n / top * 34}" width="5" height="${n / top * 34}" fill="#00b4ff"/>`).join('');
+    box.querySelector('.avg').textContent = `Average ${showMs(v.reduce((a, b) => a + b, 0) / v.length)}.`; box.querySelector('.pct').textContent = Math.round(v.filter(x => x > over.value * 1000).length / v.length * 100) + '%';
+  };
+  slide.oninput = over.oninput = box.draw; slide.onchange = () => change(() => s[lk] = +slide.value, true); box.draw(); return box;
+}
+function row(s, i, depth) {
+  const el = document.createElement('div'); el.className = 'step' + (sel.has(i) ? ' sel' : '') + (s.t === 'loop' || s.t === 'chance' || s.t === 'end' ? ' block' : '');
+  el.style.marginLeft = depth * 24 + 'px'; el.dataset.i = i;
+  const grip = document.createElement('div'); grip.className = 'grip'; grip.textContent = i + 1; grip.draggable = true; grip.title = 'Drag to move. Click to select.'; el.append(grip);
+  const word = t => { const b = document.createElement('span'); b.className = 'k'; b.textContent = t; el.append(b); };
+  const num = (get, set, aria) => { const n = document.createElement('input'); n.type = 'number'; n.value = get(); n.setAttribute('aria-label', aria); n.onchange = () => change(() => set(n.value === '' ? NaN : Math.round(+n.value)), true); return n; };
+  const pair = (label, a, unit) => { const l = document.createElement('label'); l.append(label, num(() => a[0], v => a[0] = v, label + ' minimum'), 'to', num(() => a[1], v => a[1] = v, label + ' maximum'), unit); el.append(l); };
+  const key = () => { const k = document.createElement('select'); k.setAttribute('aria-label', 'Key'); for (const [c, , l] of KS.KEYS) k.add(new Option(l, c, false, c === s.key)); k.onchange = () => change(() => s.key = k.value, true); el.append(k); };
+  if (s.t === 'press') { word('Press'); key(); pair('hold', s.hold, 'ms'); pair('then wait', s.gap, 'ms'); }
+  if (s.t === 'down') { word('Hold'); key(); } if (s.t === 'up') { word('Release'); key(); }
+  if (s.t === 'wait') { word('Wait'); pair('', s.ms, 'ms'); }
+  if (s.t === 'loop') { word('Loop'); pair('repeat', s.n, 'times'); }
+  if (s.t === 'chance') { word('Chance'); const l = document.createElement('label'); l.append('do this', num(() => s.p, v => s.p = v, 'Chance percent'), '% of the time'); el.append(l); }
+  const tunes = s.t === 'press' ? [['Hold', 'hold', 'holdLean'], ['Then wait', 'gap', 'gapLean']] : s.t === 'wait' ? [['Wait', 'ms', 'lean']] : [];
+  if (tunes.length) {
+    const b = document.createElement('button'); b.className = 'tune' + (tunes.some(t => s[t[2]]) ? ' on' : ''); b.textContent = 'Tune'; b.setAttribute('aria-expanded', tuned.has(s)); el.append(b);
+    b.onclick = e => { e.stopPropagation(); tuned.has(s) ? tuned.delete(s) : tuned.add(s); render(); };
+    if (tuned.has(s)) for (const t of tunes) el.append(tuner(s, ...t));
+  }
+  if (s.t === 'end') { word('End'); const p = pairOf(i), m = document.createElement('span'); m.className = 'muted'; m.textContent = p < 0 ? '' : `of ${cur.steps[p].t} (step ${p + 1})`; el.append(m); }
+  return el;
+}
+function render() {
+  $('scripts').replaceChildren(...scripts.map(s => { const b = document.createElement('button'); b.textContent = s.name || 'Untitled'; b.className = s === cur ? 'on' : ''; b.onclick = () => open(s); return b; }));
+  $('name').value = cur.name; for (const k of ['minutes', 'delay']) $(k).value = cur[k]; for (const k of ['repeat', 'natural', 'prime']) $(k).checked = cur[k];
+  let d = 0; const rows = cur.steps.map((s, i) => { if (s.t === 'end') d = Math.max(0, d - 1); const el = row(s, i, d); if (s.t === 'loop' || s.t === 'chance') d++; return el; });
+  if (!rows.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No steps yet. Add a key press, or use Record to type them.'; rows.push(e); }
+  $('steps').replaceChildren(...rows); refresh();
+}
+let probs = [], enc = null, view = 'edit';
+function refresh() { // problems, size and preview, without rebuilding the inputs
+  probs = KS.check(cur); const hard = probs.filter(p => !p.warn); enc = hard.length ? null : KS.encode(cur);
+  document.querySelectorAll('.step').forEach(el => {
+    el.querySelectorAll('.prob').forEach(p => p.remove()); const mine = probs.filter(p => p.i === +el.dataset.i); el.classList.toggle('bad', mine.some(p => !p.warn));
+    for (const p of mine) { const m = document.createElement('div'); m.className = 'prob' + (p.warn ? ' w' : ''); m.textContent = p.msg; el.append(m); }
+  });
+  const g = probs.filter(p => p.i < 0).map(p => p.msg); if (hard.some(p => p.i >= 0)) g.push('Fix the steps marked in red.');
+  if (enc?.tooBig) g.push(enc.bytes.length > KS.BUF ? `Too long for the keyboard by ${enc.bytes.length - KS.BUF} bytes.` : `Uses ${enc.ranges} different delay ranges; the keyboard holds ${KS.MAX_TIMES}.`);
+  $('problems').textContent = g.join(' '); $('problems').style.color = 'var(--bad)'; $('problems').hidden = !g.length;
+  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${KS.BUF.toLocaleString()} bytes on the keyboard.` : '';
+  $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; for (const b of ['dup', 'cut', 'copy', 'rm']) $(b).disabled = !sel.size; $('paste').disabled = !clip.length;
+  document.querySelectorAll('.tuner').forEach(t => t.draw()); document.querySelectorAll('.step').forEach(el => { const s = cur.steps[el.dataset.i]; el.querySelector('.tune')?.classList.toggle('on', !!(s.holdLean || s.gapLean || s.lean)); });
+  if (view === 'edit') preview(); else sim.reset(); controls();
+}
+function preview() {
+  const svg = $('strip'); svg.replaceChildren(); $('est').textContent = ''; if (!enc || enc.tooBig) { svg.setAttribute('height', 0); return; }
+  const full = KS.simulate(enc.bytes, cur.minutes * 60000, seed), longest = Math.max(0, ...cur.steps.flatMap(s => [s.hold, s.gap, s.ms].filter(Boolean).map(r => r[1]))), T = longest <= 6000 ? 20000 : longest <= 15000 ? 60000 : 180000, bars = [], on = {};
+  for (const [t, k, d] of full.events) { if (t > T && d) break; if (d) on[k] = t; else if (k in on) { bars.push([k, on[k], Math.min(t, T)]); delete on[k]; } }
+  for (const k in on) if (on[k] < T) bars.push([+k, on[k], Math.min(T, full.elapsed)]);
+  $('prevT').textContent = `Example of the first ${T < 60000 ? '20 seconds' : T === 60000 ? 'minute' : '3 minutes'}`;
+  const keys = [...new Set(bars.map(b => b[0]))].slice(0, 8), W = svg.clientWidth || 700, L = 116, H = 18, ns = 'http://www.w3.org/2000/svg';
+  const el = (n, a, txt) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.append(e); };
+  svg.setAttribute('height', keys.length * H + 20); svg.setAttribute('viewBox', `0 0 ${W} ${keys.length * H + 20}`); const x = t => L + t / T * (W - L - 14);
+  for (let s = 0; s <= T / 1000; s += T / 4000) { el('line', { x1: x(s * 1000), x2: x(s * 1000), y1: 0, y2: keys.length * H, stroke: '#2a2a33' }); el('text', { x: x(s * 1000), y: keys.length * H + 14, fill: '#a0a0ac', 'font-size': 11, 'text-anchor': 'middle' }, s + 's'); }
+  keys.forEach((k, r) => el('text', { x: 0, y: r * H + 13, fill: '#e9e9ee', 'font-size': 12 }, KS.byUsage.get(k)[2]));
+  for (const [k, a, b] of bars) { const r = keys.indexOf(k); if (r >= 0) el('rect', { x: x(a), y: r * H + 4, width: Math.max(2, x(b) - x(a)), height: 11, rx: 1.5, fill: '#00b4ff' }); }
+  const el2 = full.elapsed / 60000; $('est').textContent = `About ${full.presses.toLocaleString()} presses in ${el2 >= 1 ? +el2.toFixed(1) + ' min' : Math.round(full.elapsed / 1000) + ' sec'}`;
+}
+
+// ---------- keyboard
+const REASON = ['', 'Finished the script.', 'Time’s up.', 'Stopped with the stop key.', 'Stopped from this app.', 'Stopped because the PC slept or disconnected.', 'Stopped: too many keys held at once.'];
+const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+let msgT; function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; $('msg').hidden = false; clearTimeout(msgT); msgT = setTimeout(() => $('msg').hidden = true, bad ? 8000 : 4000); }
+const posName = p => KEYPOS[p] || `row ${(p >> 5) + 1}, column ${(p & 31) + 1}`;
+let heldNow = new Set();
+function controls() {
+  const run = active(); $('conn').textContent = kb ? `Connected to ${kb.name}` : 'No keyboard connected'; $('conn').className = kb ? 'on' : '';
+  $('connect').textContent = kb && !kb.link.demo ? 'Disconnect' : 'Connect keyboard'; $('demo').textContent = kb?.link.demo ? 'Leave the demo' : 'Try the demo';
+  const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
+  $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
+  $('info').textContent = !kb ? 'Connect your keyboard, or try the demo.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
+    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : kb.link.demo ? 'Demo mode: nothing is really typed.' : 'Press Start when you’re ready.';
+  $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
+  if (st) { $('kStop').textContent = posName(st.stopPos); $('kStart').textContent = posName(st.startPos); }
+  $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen.`;
+  for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = !kb || kb.link.demo || run; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
+}
+async function attach(link) {
+  await detach(); const k = new Keyboard(link);
+  try { await k.open(); kb = k; st = await k.status(); poll(k); }
+  catch (e) { await k.close(); kb = null; if (e.message === 'NOADDON') $('noAdd').showModal(); else say(/open/i.test(e.message) ? 'Couldn’t open the keyboard. Close VIA or any other tab using it, then try again.' : e.message, true); }
+  controls();
+}
+async function detach() { if (!kb) return; const k = kb; if (active()) await k.stop().catch(() => {}); kb = null; st = null; learning = 0; heldNow.clear(); await k.close(); controls(); }
+async function poll(k) {
+  let miss = 0;
+  while (kb === k) {
+    try { const n = await k.status(); if (kb !== k) return; miss = 0; st = n;
+      if (learning && !n.learn) { const now = learning === 1 ? n.stopPos : n.startPos; say(now !== learnFrom ? `${learning === 1 ? 'Stop' : 'Start'} key is now ${posName(now)}.` : 'Key not changed. Stop and Start need different keys.'); learning = 0; }
+      controls(); }
+    catch (e) { if (++miss >= 4 && kb === k) { say('Lost contact with the keyboard. If a script was running, press the stop key or unplug it.', true); kb = null; st = null; learning = 0; k.close(); controls(); return; } }
+    await new Promise(r => setTimeout(r, learning || active() ? 150 : 500));
+  }
+}
+async function learn(role) { try { await kb.learn(role); learning = role; learnFrom = role === 1 ? st.stopPos : st.startPos; st.learn = role; controls(); } catch (e) { say(e.message, true); } }
+let cancelled = false;
+$('start').onclick = async () => {
+  if ($('start').disabled) return; busy = true; cancelled = false; controls();
+  try { await kb.upload(enc.bytes, Math.max(1, Math.round(cur.minutes * 60))); if (!cancelled) await kb.start(Math.max(0, Math.min(60, cur.delay || 0)) * 1000); if (cancelled) await kb.stop(); st = await kb.status(); }
+  catch (e) { say(e.message, true); }
+  busy = false; $('start').blur(); controls();
+};
+$('stop').onclick = async () => { cancelled = true; try { await kb.stop(); } catch { say('Couldn’t reach the keyboard. Press the stop key or unplug it.', true); } };
+$('learnStop').onclick = () => learn(1); $('learnStart').onclick = () => learn(2);
+$('connect').onclick = async () => {
+  if (kb && !kb.link.demo) return detach();
+  if (!navigator.hid) return say('This browser can’t talk to keyboards. Use Chrome or Edge on a computer.', true);
+  try { const d = await HidLink.pick(true); if (d) await attach(new HidLink(d)); } catch (e) { say(e.message, true); }
+};
+$('demo').onclick = () => kb?.link.demo ? detach() : attach(new DemoLink((k, d) => d ? heldNow.add(k) : heldNow.delete(k)));
+if (navigator.hid) { navigator.hid.addEventListener('disconnect', e => { if (kb?.link.dev === e.device) { kb = null; st = null; learning = 0; say('Keyboard unplugged. Any running script has stopped.'); controls(); } }); HidLink.pick(false).then(d => d && !kb && attach(new HidLink(d))).catch(() => {}); }
+// Keys the script types must not edit the script if this page happens to be in front.
+for (const t of ['keydown', 'keyup', 'keypress']) window.addEventListener(t, e => { if (active() && !kb.link.demo) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+// ---------- recording
+let rec = null;
+$('rec').onclick = () => { rec = []; $('recLog').textContent = 'Waiting for the first key…'; $('recDlg').showModal(); $('recLog').tabIndex = -1; $('recLog').focus(); };
+for (const t of ['keydown', 'keyup']) window.addEventListener(t, e => { if (!rec || e.target.id === 'spread') return; e.preventDefault(); e.stopPropagation(); if (e.repeat || !KS.byCode.has(e.code)) return; rec.push([e.timeStamp, e.code, t === 'keydown']); if (t === 'keydown') $('recLog').textContent = rec.filter(r => r[2]).map(r => KS.byCode.get(r[1])[2]).join('  '); }, true);
+$('recDlg').addEventListener('cancel', e => e.preventDefault()); $('recCancel').onclick = () => { rec = null; $('recDlg').close(); };
+$('recDone').onclick = () => { const s = KS.fromRecording(rec, Math.max(0, Math.min(80, +$('spread').value || 0))); rec = null; $('recDlg').close(); if (s.length) change(() => insert(s)); };
+
+// ---------- wiring
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => add(b.dataset.add));
+$('undo').onclick = () => swap(undo, redo); $('redo').onclick = () => swap(redo, undo); $('reroll').onclick = () => { seed = Math.random() * 2 ** 32 >>> 0; preview(); };
+const copySel = () => { clip = copyOf(selected(true).map(i => cur.steps[i])); store.set('clip', clip); };
+const remove = whole => { const x = new Set(selected(whole)); change(() => { cur.steps = cur.steps.filter((_, i) => !x.has(i)); sel.clear(); }); };
+$('copy').onclick = () => { copySel(); refresh(); }; $('cut').onclick = () => { copySel(); remove(true); }; $('rm').onclick = () => remove(false); $('paste').onclick = () => change(() => insert(clip));
+$('dup').onclick = () => { const w = selected(true); change(() => insert(w.map(i => cur.steps[i]), w[w.length - 1] + 1)); };
+$('steps').addEventListener('click', e => {
+  if (e.target.closest('input,select')) return; const el = e.target.closest('.step'); if (!el) { sel.clear(); return render(); }
+  const i = +el.dataset.i; if (e.shiftKey && anchor != null) { sel = new Set(); for (let j = Math.min(i, anchor); j <= Math.max(i, anchor); j++) sel.add(j); } else if (e.ctrlKey || e.metaKey) { sel.has(i) ? sel.delete(i) : sel.add(i); anchor = i; } else { sel = sel.size === 1 && sel.has(i) ? new Set() : new Set([i]); anchor = i; }
+  render();
+});
+let drag = null;
+$('steps').addEventListener('dragstart', e => { const i = +e.target.closest('.step').dataset.i; if (!sel.has(i)) { sel = new Set([i]); document.querySelectorAll('.step').forEach(x => x.classList.toggle('sel', +x.dataset.i === i)); } drag = selected(true); e.dataTransfer.setData('text/plain', 'steps'); e.dataTransfer.effectAllowed = 'move'; });
+$('steps').addEventListener('dragover', e => { if (!drag) return; e.preventDefault(); const box = $('steps').getBoundingClientRect(); if (e.clientY < box.top + 40) $('steps').scrollTop -= 14; if (e.clientY > box.bottom - 40) $('steps').scrollTop += 14; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); e.target.closest('.step')?.classList.add('over'); });
+$('steps').addEventListener('drop', e => { if (!drag) return; e.preventDefault(); const el = e.target.closest('.step'), to = el ? +el.dataset.i : cur.steps.length, x = new Set(drag); if (!x.has(to)) change(() => { const mv = drag.map(i => cur.steps[i]), at = to - drag.filter(i => i < to).length; cur.steps = cur.steps.filter((_, i) => !x.has(i)); insert(mv, at); }); else render(); });
+$('steps').addEventListener('dragend', () => { drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,dialog')) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), go = id => { e.preventDefault(); if (!$(id).disabled) $(id).click(); };
+  if (c && k === 'z') go(e.shiftKey ? 'redo' : 'undo'); else if (c && k === 'y') go('redo'); else if (c && k === 'c' && sel.size) go('copy'); else if (c && k === 'x' && sel.size) go('cut'); else if (c && k === 'v') go('paste'); else if (c && k === 'd') go('dup');
+  else if (c && k === 'a') { e.preventDefault(); sel = new Set(cur.steps.keys()); render(); } else if (k === 'delete') go('rm');
+});
+$('name').onchange = () => change(() => cur.name = $('name').value.trim() || 'Untitled');
+$('minutes').onchange = () => change(() => cur.minutes = +$('minutes').value, true); $('delay').onchange = () => change(() => { cur.delay = Math.max(0, Math.min(60, Math.round(+$('delay').value) || 0)); $('delay').value = cur.delay; }, true);
+for (const k of ['repeat', 'natural', 'prime']) $(k).onchange = () => change(() => cur[k] = $(k).checked, true);
+$('new').onclick = () => { const s = blank('New script'); scripts.push(s); open(s); };
+$('del').onclick = () => { $('delQ').textContent = `Delete “${cur.name}”?`; $('delDlg').showModal(); }; $('delNo').onclick = () => $('delDlg').close();
+$('delYes').onclick = () => { $('delDlg').close(); scripts = scripts.filter(s => s !== cur); if (!scripts.length) scripts = [blank('New script')]; open(scripts[0]); };
+$('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'keyscript', version: 1, scripts }, null, 2)], { type: 'application/json' })); a.download = 'keyscripts.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('import').onclick = () => { $('impText').value = ''; $('impDlg').showModal(); }; $('impNo').onclick = () => $('impDlg').close(); $('impFile').onclick = () => $('file').click();
+$('copyAll').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ format: 'keyscript', version: 1, scripts: [cur] })); say('Copied. In the app, click Import and paste it.'); } catch { say('Your browser blocked copying.', true); } };
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) importText(await f.text()); }; $('impGo').onclick = () => importText($('impText').value);
+function importText(text) {
+  try {
+    const o = JSON.parse(text); if (o.format !== 'keyscript' || !Array.isArray(o.scripts)) throw 0;
+    const shape = s => s && ({ press: () => [s.hold, s.gap].every(Array.isArray), wait: () => Array.isArray(s.ms), loop: () => Array.isArray(s.n), chance: () => 'p' in s, down: () => 1, up: () => 1, end: () => 1 })[s.t]?.();
+    const got = o.scripts.map(s => { if (!Array.isArray(s.steps) || !s.steps.every(shape)) throw 0; return { ...blank(String(s.name || 'Imported').slice(0, 60)), steps: s.steps, minutes: +s.minutes || 30, delay: +s.delay || 0, repeat: !!s.repeat, natural: !!s.natural, prime: !!s.prime, ...(Array.isArray(s.rules) && s.rules.length === 3 && s.rules.every(Number.isFinite) ? { rules: s.rules } : {}) }; });
+    if (!got.length) throw 0; scripts.push(...got); open(got[0]); $('impDlg').close(); say(`Imported ${got.length} script${got.length > 1 ? 's' : ''}.`);
+  } catch { $('impDlg').close(); say('That isn’t a Key Script file.', true); }
+}
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => view === 'edit' ? preview() : sim.drawHolds(), 100); });
+show(PLAY ? 'sim' : 'edit'); render();
+</script></body></html>

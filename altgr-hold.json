@@ -1,0 +1,35 @@
+{
+  "format": "keyscript",
+  "version": 1,
+  "scripts": [
+    {
+      "name": "AltGr hold",
+      "steps": [
+        {
+          "t": "press",
+          "key": "AltRight",
+          "hold": [
+            5100,
+            29500
+          ],
+          "gap": [
+            550,
+            950
+          ],
+          "holdLean": 10,
+          "gapLean": 0
+        }
+      ],
+      "minutes": 30,
+      "delay": 5,
+      "repeat": true,
+      "natural": true,
+      "prime": false,
+      "rules": [
+        5,
+        20,
+        30
+      ]
+    }
+  ]
+}

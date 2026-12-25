@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key Script</title><!--META-->
+<link rel="icon" href="data:,"><style>/*STYLE*/</style></head><body class="/*MODE*/">
+<div class="app">
+<header><h1>Key Script</h1><span id="playNote">Playground: nothing here types on your computer or touches your keyboard.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
+<aside class="left"><div class="row between"><h2>Scripts</h2><button id="new">New</button></div><div id="scripts"></div>
+<div class="row"><button id="import">Import</button><button id="export">Export</button><button id="copyAll">Copy</button><button id="del">Delete</button></div><input type="file" id="file" accept=".json" hidden></aside>
+<main>
+<div class="head"><input id="name" aria-label="Script name" maxlength="60"><button id="undo">Undo</button><button id="redo">Redo</button><button id="rec">Record</button></div>
+<nav class="tabs" aria-label="View"><button id="tabEdit">Edit steps</button><button id="tabSim">Simulate</button></nav>
+<div id="editView"><div class="bar"><button data-add="press">+ Key press</button><button data-add="wait">+ Wait</button><button data-add="down">+ Hold down</button><button data-add="up">+ Release</button><button data-add="loop">+ Loop</button><button data-add="chance">+ Chance</button><span class="sep"></span><button id="dup">Duplicate</button><button id="cut">Cut</button><button id="copy">Copy</button><button id="paste">Paste</button><button id="rm">Remove</button></div>
+<div id="steps"></div>
+<section class="prev"><div class="row between"><h2 id="prevT"></h2><span class="row"><span id="est" class="muted"></span><button id="reroll">Show another</button></span></div><svg id="strip" role="img" aria-label="Example key timing"></svg></section></div>
+<div id="simView" hidden>
+<p id="simBad" class="empty" hidden>Fix the problems in this script first, then come back to simulate it.</p>
+<div id="simBody">
+<svg id="board" viewBox="-4 -4 738 258" role="img" aria-label="Keyboard showing which keys are pressed"></svg>
+<div class="simbar"><button id="play" class="primary">Play</button><button id="simStop">Press stop key</button><button id="again">New random run</button><button id="skip">Skip to end</button><span class="seg" id="speeds" role="group" aria-label="Speed"></span></div>
+<div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Position in the session"><b id="clock"></b></div>
+<div id="simMsg" class="muted" role="status"></div>
+<div id="figs"></div>
+<div class="row between"><h2>Every hold of <select id="simKey" aria-label="Key to measure"></select></h2><span class="muted">Taller bars are longer holds</span></div>
+<svg id="holds" role="img" aria-label="Length of each hold through the session"></svg>
+<h2>Check against your limits</h2>
+<div id="rules"><div>Shorter than <input type="number" id="r0" min="0" step="any" aria-label="Shorter than, seconds"> sec <b id="o0"></b></div><div>Longer than <input type="number" id="r1" min="0" step="any" aria-label="Longer than, seconds"> sec <b id="o1"></b></div><div>Longer than <input type="number" id="r2" min="0" step="any" aria-label="Maximum, seconds"> sec <b id="o2"></b></div></div>
+<div class="row"><button id="many">Run 100 sessions</button><span id="manyOut" class="muted">Checks the same limits over 100 different random sessions.</span></div>
+</div></div>
+</main>
+<aside class="right">
+<div class="grp dev"><div id="state">Not connected</div><div class="meter"><i id="bar"></i></div><div id="info" class="muted">Connect your keyboard, or try the demo.</div></div>
+<div class="grp dev"><button id="stop">STOP</button><div class="muted" id="stopHelp"></div><button id="start" class="primary">Start</button></div>
+<div class="grp"><h2>Session</h2>
+<label class="sp">Stop after <span class="row"><input type="number" id="minutes" min="0.1" max="240" step="any"> min</span></label>
+<label class="sp dev">Wait before starting <span class="row"><input type="number" id="delay" min="0" max="60"> sec</span></label>
+<label><input type="checkbox" id="repeat"> Repeat until time runs out</label>
+<label><input type="checkbox" id="natural"> Favor the middle, unless a step is tuned</label>
+<label><input type="checkbox" id="prime"> Use prime-number delays</label></div>
+<div class="grp dev"><h2>Keys on the keyboard</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted">The start key works once a script has been sent to the keyboard, until you unplug it.</div></div>
+<div id="problems" class="muted"></div><div class="muted" id="size"></div>
+</aside></div>
+<div id="msg" role="status" hidden></div>
+<dialog id="recDlg"><h2>Recording</h2><p class="muted">Type your keys now. Some browser shortcuts, such as Ctrl+W, still work, so avoid those.</p><div id="recLog"></div><p><label>Vary recorded delays by ± <input type="number" id="spread" value="20" min="0" max="80"> %</label></p><div class="row"><button id="recDone" class="primary">Add to script</button><button id="recCancel">Cancel</button></div></dialog>
+<dialog id="impDlg"><h2>Import scripts</h2><p><button id="impFile">Choose a file</button></p><p><label for="impText">Or paste a copied script</label><textarea id="impText" rows="5"></textarea></p><div class="row"><button id="impGo" class="primary">Import pasted script</button><button id="impNo">Cancel</button></div></dialog>
+<dialog id="delDlg"><h2 id="delQ"></h2><p class="muted">This can’t be undone.</p><div class="row"><button id="delYes" class="primary">Delete</button><button id="delNo">Cancel</button></div></dialog>
+<dialog id="noAdd"><h2>This keyboard needs the add-on first</h2><p>It connected, but it’s running firmware without Key Script. Flash the add-on to your Promise 87, then connect again. The README has the steps.</p><button class="primary" onclick="this.closest('dialog').close()">OK</button></dialog>
+<script>/*SCRIPT*/</script></body></html>
