@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 typedef struct { struct { struct { uint8_t row, col; } key; bool pressed; } event; } keyrecord_t;
+#define MATRIX_ROWS 6
+#define MATRIX_COLS 17
 #define IS_KEYEVENT(e) true
 #define QK_MACRO 0x7700
 #define QK_MACRO_MAX 0x777F

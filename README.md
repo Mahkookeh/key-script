@@ -51,7 +51,7 @@ If something goes wrong, repeat from step 3. Flashing doesn't replace the bootlo
 
 Any of these stops the script and releases every key:
 
-- the stop key (**Pause** by default; use **Change** in the app to pick another)
+- the stop key (**Pause** by default; use **Change** in the app to pick another, with or without the keyboard connected)
 - the STOP button in the app
 - the time limit, at most 4 hours
 - the PC sleeping, or the keyboard being unplugged

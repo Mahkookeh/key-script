@@ -31,6 +31,9 @@ int main(void) {
     cmd(7, V_LEARN, &one, 1); assert(!key(2, 3, 1, 9) && !key(2, 3, 0, 9)); assert(stop_pos == POS(2, 3));
     stop_pos = 0; load_keys(); assert(stop_pos == POS(2, 3)); // remembered after unplugging
     cmd(7, V_START, st, 6); run(30); key(2, 3, 1, 9); assert(!ks_active()); assert(key(0, 16, 1, 0x48)); // Pause is ordinary again
+    uint8_t k1[] = {POS(3, 4), POS(0, 13)}, bad1[] = {5, 5}, bad2[] = {POS(6, 0), 5}, bad3[] = {POS(0, 17), 5}; // keys sent from the app
+    assert(cmd(7, V_KEYS, bad1, 2)[0] && cmd(7, V_KEYS, bad2, 2)[0] && cmd(7, V_KEYS, bad3, 2)[0] && stop_pos == POS(2, 3)); assert(cmd(7, V_KEYS, k1, 2)[0] == 0);
+    stop_pos = 0; load_keys(); assert(stop_pos == POS(3, 4) && start_pos == POS(0, 13)); key(0, 13, 1, 0); key(0, 13, 0, 0); run(30); assert(ks_active() && cmd(7, V_KEYS, bad1, 2)[0] == KS_E_BUSY); key(3, 4, 1, 0); assert(!ks_active() && !held_n());
     m[1] = 2; m[0] = 7; via_custom_value_command_kb(m, 32); assert(m[0] == id_unhandled); // leaves VIA's own channels alone
     puts("ok  stop key, start key and USB safety stops");
 }

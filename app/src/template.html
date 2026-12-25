@@ -15,7 +15,7 @@
 <p id="simBad" class="empty" hidden>Fix the problems in this script first, then come back to simulate it.</p>
 <div id="simBody">
 <svg id="board" viewBox="-4 -4 738 258" role="img" aria-label="Keyboard showing which keys are pressed"></svg>
-<div class="simbar"><button id="play" class="primary">Play</button><button id="simStop">Press stop key</button><button id="again">New random run</button><button id="skip">Skip to end</button><span class="seg" id="speeds" role="group" aria-label="Speed"></span></div>
+<div class="simbar"><button id="play" class="primary">Start</button><button id="simStop">Stop</button><button id="again">New random run</button><button id="skip">Skip to end</button><span class="seg" id="speeds" role="group" aria-label="Speed"></span></div>
 <div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Position in the session"><b id="clock"></b></div>
 <div id="simMsg" class="muted" role="status"></div>
 <div id="figs"></div>
@@ -35,12 +35,13 @@
 <label><input type="checkbox" id="repeat"> Repeat until time runs out</label>
 <label><input type="checkbox" id="natural"> Favor the middle, unless a step is tuned</label>
 <label><input type="checkbox" id="prime"> Use prime-number delays</label></div>
-<div class="grp dev"><h2>Keys on the keyboard</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted">The start key works once a script has been sent to the keyboard, until you unplug it.</div></div>
+<div class="grp"><h2>Keys on the keyboard</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key works once a script has been sent to the keyboard, until you unplug it.</div></div>
 <div id="problems" class="muted"></div><div class="muted" id="size"></div>
 </aside></div>
 <div id="msg" role="status" hidden></div>
 <dialog id="recDlg"><h2>Recording</h2><p class="muted">Type your keys now. Some browser shortcuts, such as Ctrl+W, still work, so avoid those.</p><div id="recLog"></div><p><label>Vary recorded delays by ± <input type="number" id="spread" value="20" min="0" max="80"> %</label></p><div class="row"><button id="recDone" class="primary">Add to script</button><button id="recCancel">Cancel</button></div></dialog>
 <dialog id="impDlg"><h2>Import scripts</h2><p><button id="impFile">Choose a file</button></p><p><label for="impText">Or paste a copied script</label><textarea id="impText" rows="5"></textarea></p><div class="row"><button id="impGo" class="primary">Import pasted script</button><button id="impNo">Cancel</button></div></dialog>
 <dialog id="delDlg"><h2 id="delQ"></h2><p class="muted">This can’t be undone.</p><div class="row"><button id="delYes" class="primary">Delete</button><button id="delNo">Cancel</button></div></dialog>
+<dialog id="keyDlg"><h2 id="keyQ"></h2><p class="muted">Press it on your keyboard, or click it here. It will stop working as a normal key.</p><svg id="keyBoard" viewBox="-4 -4 738 258"></svg><p id="keyErr" role="status"></p><button id="keyNo">Cancel</button></dialog>
 <dialog id="noAdd"><h2>This keyboard needs the add-on first</h2><p>It connected, but it’s running firmware without Key Script. Flash the add-on to your Promise 87, then connect again. The README has the steps.</p><button class="primary" onclick="this.closest('dialog').close()">OK</button></dialog>
 <script>/*SCRIPT*/</script></body></html>

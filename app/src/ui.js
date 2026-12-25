@@ -122,16 +122,17 @@ function controls() {
   $('connect').textContent = kb && !kb.link.demo ? 'Disconnect' : 'Connect keyboard'; $('demo').textContent = kb?.link.demo ? 'Leave the demo' : 'Try the demo';
   const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
   $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
-  $('info').textContent = !kb ? 'Connect your keyboard, or try the demo.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
+  $('info').textContent = !kb ? 'No keyboard needed to test: open the Simulate tab, or try the demo.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
     : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : kb.link.demo ? 'Demo mode: nothing is really typed.' : 'Press Start when you’re ready.';
   $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
-  if (st) { $('kStop').textContent = posName(st.stopPos); $('kStart').textContent = posName(st.startPos); }
+  $('kStop').textContent = posName(st ? st.stopPos : keys.stop); $('kStart').textContent = posName(st ? st.startPos : keys.start);
+  $('keyNote').textContent = PLAY ? 'Changes the stop key in this simulator.' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
   $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen.`;
-  for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = !kb || kb.link.demo || run; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
+  for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = run || !!kb && !st; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
 }
 async function attach(link) {
   await detach(); const k = new Keyboard(link);
-  try { await k.open(); kb = k; st = await k.status(); poll(k); }
+  try { await k.open(); kb = k; st = await k.status(); await syncKeys(k); poll(k); }
   catch (e) { await k.close(); kb = null; if (e.message === 'NOADDON') $('noAdd').showModal(); else say(/open/i.test(e.message) ? 'Couldn’t open the keyboard. Close VIA or any other tab using it, then try again.' : e.message, true); }
   controls();
 }
@@ -140,13 +141,33 @@ async function poll(k) {
   let miss = 0;
   while (kb === k) {
     try { const n = await k.status(); if (kb !== k) return; miss = 0; st = n;
-      if (learning && !n.learn) { const now = learning === 1 ? n.stopPos : n.startPos; say(now !== learnFrom ? `${learning === 1 ? 'Stop' : 'Start'} key is now ${posName(now)}.` : 'Key not changed. Stop and Start need different keys.'); learning = 0; }
+      if (learning && !n.learn) { const now = learning === 1 ? n.stopPos : n.startPos; if (now !== learnFrom) keepKeys(n.stopPos, n.startPos, false); say(now !== learnFrom ? `${learning === 1 ? 'Stop' : 'Start'} key is now ${posName(now)}.` : 'Key not changed. Stop and Start need different keys.'); learning = 0; }
       controls(); }
     catch (e) { if (++miss >= 4 && kb === k) { say('Lost contact with the keyboard. If a script was running, press the stop key or unplug it.', true); kb = null; st = null; learning = 0; k.close(); controls(); return; } }
     await new Promise(r => setTimeout(r, learning || active() ? 150 : 500));
   }
 }
-async function learn(role) { try { await kb.learn(role); learning = role; learnFrom = role === 1 ? st.stopPos : st.startPos; st.learn = role; controls(); } catch (e) { say(e.message, true); } }
+function keepKeys(stop, start, pending) { keys = { stop, start, pending }; store.set('keys', keys); sim.setStop(); }
+// On connecting: send keys chosen earlier, otherwise show the ones already on the keyboard.
+async function syncKeys(k) {
+  if (k.link.demo || keys.pending) try { await k.setKeys(keys.stop, keys.start); st = await k.status(); if (!k.link.demo) { keepKeys(keys.stop, keys.start, false); say(`Stop key set to ${posName(keys.stop)}, start key to ${posName(keys.start)}.`); } return; }
+    catch (e) { say(e.message === 'OLDKEYS' ? 'This keyboard has older firmware, so your chosen keys weren’t sent. Click Change to set them now.' : 'Your chosen keys weren’t sent. ' + e.message, true); }
+  if (BOARD.some(b => b[5] === st.stopPos) && BOARD.some(b => b[5] === st.startPos)) keepKeys(st.stopPos, st.startPos, false);
+}
+// Without a keyboard connected, choose from a drawing (or by pressing the key).
+let choosing = 0;
+function chooseKey(role) { choosing = role; $('keyQ').textContent = `Choose the ${role === 1 ? 'stop' : 'start'} key`; $('keyErr').textContent = ''; $('keyDlg').showModal(); }
+async function chosen(pos) {
+  if (pos == null) return $('keyErr').textContent = 'That key can’t be recognized by pressing it. Click it above instead.';
+  if (pos === (choosing === 1 ? keys.start : keys.stop)) return $('keyErr').textContent = `That’s already the ${choosing === 1 ? 'start' : 'stop'} key. Pick a different one.`;
+  keepKeys(choosing === 1 ? pos : keys.stop, choosing === 2 ? pos : keys.start, !PLAY); choosing = 0; $('keyDlg').close();
+  if (kb?.link.demo) { await kb.setKeys(keys.stop, keys.start).catch(() => {}); if (kb) st = await kb.status(); } controls();
+}
+sim.drawBoard($('keyBoard'), chosen); $('keyNo').onclick = () => { choosing = 0; $('keyDlg').close(); }; $('keyDlg').addEventListener('cancel', e => e.preventDefault());
+addEventListener('keydown', e => { if (!choosing) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) chosen(codePos(e.code)); }, true);
+// Windows only reports Print Screen when it's let go.
+addEventListener('keyup', e => { if (choosing && e.code === 'PrintScreen') chosen(codePos(e.code)); }, true);
+async function learn(role) { if (!kb || kb.link.demo) return chooseKey(role); try { await kb.learn(role); learning = role; learnFrom = role === 1 ? st.stopPos : st.startPos; st.learn = role; controls(); } catch (e) { say(e.message, true); } }
 let cancelled = false;
 $('start').onclick = async () => {
   if ($('start').disabled) return; busy = true; cancelled = false; controls();

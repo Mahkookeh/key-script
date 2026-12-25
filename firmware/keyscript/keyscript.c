@@ -9,7 +9,7 @@
 #define KS_CHANNEL 0x4B
 #define KS_PROTOCOL 2
 #define LEARN_MS 10000
-enum { V_WRITE = 1, V_COMMIT, V_START, V_STOP, V_LEARN, V_INFO = 16, V_STATUS, V_READ };
+enum { V_WRITE = 1, V_COMMIT, V_START, V_STOP, V_LEARN, V_KEYS, V_INFO = 16, V_STATUS, V_READ };
 
 // Keys are stored by position (row<<5 | column), so remapping can't break the stop key.
 #define POS(r, c) ((uint8_t)(((r) << 5) | (c)))
@@ -123,6 +123,19 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
                     learn_t = timer_read();
                 }
                 d[0] = KS_OK;
+                return;
+            case V_KEYS: // stop and start key chosen in the app
+                if (ks_active()) {
+                    d[0] = KS_E_BUSY;
+                } else if (d[0] == d[1] || (d[0] >> 5) >= MATRIX_ROWS || (d[1] >> 5) >= MATRIX_ROWS || (d[0] & 31) >= MATRIX_COLS || (d[1] & 31) >= MATRIX_COLS) {
+                    d[0] = KS_E_RANGE;
+                } else {
+                    stop_pos  = d[0];
+                    start_pos = d[1];
+                    learn     = 0;
+                    save_keys();
+                    d[0] = KS_OK;
+                }
                 return;
         }
     } else if (data[0] == id_custom_get_value) {

@@ -1,4 +1,8 @@
 // The Simulate view: plays a whole session at high speed with the same engine as the keyboard.
+// Chosen stop and start keys, by position. pending = chosen here but not yet sent to the keyboard.
+let keys = { stop: 16, start: 15, pending: false };
+try { const k = JSON.parse(localStorage.getItem('keyscript.keys')); if (k && BOARD.some(b => b[5] === k.stop) && BOARD.some(b => b[5] === k.start) && k.stop !== k.start) keys = k; } catch { }
+const codePos = code => { const k = KS.byCode.get(code); return k && BOARD.find(b => b[4] === k[2])?.[5]; };
 const PLAY = document.body.classList.contains('play');
 const sim = (() => {
   const g = id => document.getElementById(id), name = u => KS.byUsage.get(u)[2], sec = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
@@ -6,12 +10,11 @@ const sim = (() => {
   let run = null, holds = [], t = 0, prev = 0, playing = false, speed = 60, raf = 0, last = 0, key = 0, limit = 0, stopped = false, caps = [];
   const NS = 'http://www.w3.org/2000/svg', el = (n, a, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; parent.append(e); return e; };
 
-  for (const [x, y, w, cap, full] of BOARD) {
-    const U = 40, k = el('g', {}, g('board')), stop = full === 'Pause';
-    el('rect', { x: x * U + 2, y: y * U + 2, width: w * U - 4, height: U - 4, rx: 5 }, k); el('text', { x: (x + w / 2) * U, y: y * U + 25 }, k, stop ? 'STOP' : cap);
-    if (stop) { k.setAttribute('class', 'stop'); k.onclick = () => stopNow(); }
-    caps.push({ el: k, usage: KS.KEYS.find(z => z[2] === full)?.[1], stop });
-  }
+  function drawBoard(svg, click) { return BOARD.map(([x, y, w, cap, full, pos]) => { const U = 40, k = el('g', {}, svg); el('rect', { x: x * U + 2, y: y * U + 2, width: w * U - 4, height: U - 4, rx: 5 }, k); const text = el('text', { x: (x + w / 2) * U, y: y * U + 25 }, k, cap); if (click) k.onclick = () => click(pos); return { el: k, text, cap, pos, usage: KS.KEYS.find(z => z[2] === full)?.[1] }; }); }
+  caps = drawBoard(g('board'), pos => { if (pos === keys.stop) stopNow(); if (pos === keys.start) startKey(); });
+  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; } hint(); }
+  const posLabel = p => BOARD.find(b => b[5] === p)[4];
+  function hint() { if (t === 0 && !playing) g('simMsg').textContent = `Press ${posLabel(keys.start)} to start and ${posLabel(keys.stop)} to stop, or click them on the keyboard above.`; }
   for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }
   const marks = () => { for (const b of g('speeds').children) { b.classList.toggle('on', +b.dataset.s === speed); b.setAttribute('aria-pressed', +b.dataset.s === speed); } };
 
@@ -25,7 +28,7 @@ const sim = (() => {
   function reset() {
     playing = false; cancelAnimationFrame(raf); t = prev = 0; stopped = false;
     const ok = enc && !enc.tooBig; g('simBad').hidden = ok; g('simBody').hidden = !ok; if (!ok) return;
-    limit = Math.round(cur.minutes * 60) * 1000; load(); g('simMsg').textContent = ''; g('simMsg').className = 'muted'; g('manyOut').textContent = 'Checks the same limits over 100 different random sessions.';
+    setStop(); limit = Math.round(cur.minutes * 60) * 1000; load(); g('simMsg').className = 'muted'; hint(); g('manyOut').textContent = 'Checks the same limits over 100 different random sessions.';
     const used = [...new Set(run.events.map(e => e[1]))]; if (!used.includes(key)) key = used[0];
     g('simKey').replaceChildren(...used.map(u => new Option(name(u), u, false, u === key)));
     for (const c of caps) c.el.classList.toggle('used', used.includes(c.usage));
@@ -48,7 +51,7 @@ const sim = (() => {
     const [lo, mid, hi] = rules(), n = f => len.filter(f).length, pct = x => len.length ? ` (${Math.round(x / len.length * 100)}%)` : '';
     const out = (i, x, cls, p) => { g('o' + i).textContent = x ? x.toLocaleString() + (p ? pct(x) : ' holds') : 'none'; g('o' + i).className = len.length ? cls : ''; };
     const a = n(x => x < lo), b = n(x => x > mid), c = n(x => x > hi); out(0, a, a ? 'over' : 'good'); out(1, b, '', 1); out(2, c, c ? 'over' : 'good');
-    g('scrub').value = t; g('clock').textContent = `${clock(t)} / ${clock(limit)}`; g('play').textContent = playing ? 'Pause' : t >= run.elapsed ? 'Play again' : 'Play'; g('simStop').disabled = g('skip').disabled = t >= run.elapsed;
+    g('scrub').value = t; g('clock').textContent = `${clock(t)} / ${clock(limit)}`; g('play').textContent = playing ? 'Pause' : t >= run.elapsed ? 'Start again' : t > 0 ? 'Resume' : 'Start'; g('simStop').disabled = g('skip').disabled = t >= run.elapsed;
     g('head')?.setAttribute('width', g('holds')._x ? g('holds')._x(t) : 0); prev = t;
   }
   function drawHolds() {
@@ -67,6 +70,8 @@ const sim = (() => {
     const c = holds.filter(h => h.cut); g('simMsg').className = 'stopped'; g('simMsg').textContent = `Stop key pressed at ${clock(t)}. ` + (c.length ? `${c.map(h => name(h.k)).join(' and ')} released at once, after ${sec(c[0].b - c[0].a)}.` : 'No keys were down.');
   }
   function play() { if (playing) { playing = false; paint(); return; } if (t >= run.elapsed) reset(); playing = true; last = performance.now(); g('simMsg').textContent = ''; raf = requestAnimationFrame(frame); paint(); }
+  // Like the real start key: always a fresh random run, and ignored while one is running.
+  function startKey() { if (playing || !run) return; if (t > 0 && t < run.elapsed) return play(); seed = Math.random() * 2 ** 32 >>> 0; reset(); play(); }
   g('play').onclick = play; g('simStop').onclick = stopNow; g('skip').onclick = finish; g('again').onclick = () => { seed = Math.random() * 2 ** 32 >>> 0; const was = playing; reset(); if (was) play(); };
   g('scrub').oninput = () => { t = prev = +g('scrub').value; paint(); };
   g('simKey').onchange = () => { key = +g('simKey').value; setRules(); drawHolds(); paint(); };
@@ -76,8 +81,8 @@ const sim = (() => {
     if (!len.length) return g('manyOut').textContent = 'No full holds in these sessions.'; const [lo, mid, hi] = rules(), n = f => len.filter(f).length, S = v => v.reduce((a, b) => Math.min(a, b)), M = v => v.reduce((a, b) => Math.max(a, b)), no = x => x ? x.toLocaleString() : 'None';
     g('manyOut').textContent = `${len.length.toLocaleString()} holds, ${S(counts).toLocaleString()}–${M(counts).toLocaleString()} per session. Shortest ${sec(S(len))}, longest ${sec(M(len))}. ${no(n(x => x < lo))} under ${lo / 1000} s, ${no(n(x => x > hi)).toLowerCase()} over ${hi / 1000} s, ${Math.round(n(x => x > mid) / len.length * 100)}% over ${mid / 1000} s.`;
   };
-  addEventListener('keydown', e => { if (view === 'sim' && e.code === 'Pause' && playing) { e.preventDefault(); stopNow(); } });
-  return { reset, drawHolds, pause() { playing = false; } };
+  addEventListener('keydown', e => { if (view !== 'sim' || e.repeat || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea') && !e.target.matches('[type=range],[type=checkbox]')) return; const p = codePos(e.code); if (p === keys.stop) { e.preventDefault(); stopNow(); } if (p === keys.start) { e.preventDefault(); startKey(); } });
+  return { reset, drawHolds, drawBoard, setStop, pause() { playing = false; } };
 })();
 function show(v) { view = v; $('editView').hidden = v !== 'edit'; $('simView').hidden = v !== 'sim'; for (const [b, x] of [['tabEdit', 'edit'], ['tabSim', 'sim']]) { $(b).classList.toggle('on', v === x); $(b).setAttribute('aria-pressed', v === x); } }
 document.getElementById('tabEdit').onclick = () => { sim.pause(); show('edit'); refresh(); }; document.getElementById('tabSim').onclick = () => { show('sim'); refresh(); };

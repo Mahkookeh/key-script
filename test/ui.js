@@ -22,6 +22,13 @@ const { chromium } = require('playwright'), assert = require('assert'), path = r
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]); await p.setInputFiles('#file', await dl.path()); await p.waitForFunction(() => document.querySelectorAll('#scripts button').length === 2); ok('export and import');
   await p.click('#new'); assert.equal(await n(), 0); if (shots) { await p.screenshot({ path: shots + '/new.png' }); await p.locator('#scripts button').first().click(); await p.setViewportSize({ width: 620, height: 900 }); await p.screenshot({ path: shots + '/narrow.png' }); }
 
+  // Choosing keys with nothing connected
+  assert(await p.evaluate(() => !kb)); await p.setViewportSize({ width: 1440, height: 860 });
+  await p.click('#learnStop'); await p.keyboard.press('ScrollLock'); assert(/already the start key/.test(await T('keyErr'))); if (shots) await p.screenshot({ path: shots + '/keys.png' }); await p.keyboard.press('F9'); assert.equal(await T('kStop'), 'F9'); assert(/will be sent/.test(await T('keyNote')));
+  await p.click('#learnStart'); await p.locator('#keyBoard g', { hasText: 'Ins' }).click(); assert.equal(await T('kStart'), 'Insert'); await p.reload(); assert.equal(await T('kStop'), 'F9'); ok('choose stop and start keys without a keyboard');
+  await p.fill('#minutes', '30'); await p.locator('#minutes').blur(); await p.click('#tabSim'); assert(/stop/.test(await p.locator('#board g').nth(9).getAttribute('class'))); await p.click('#play'); await p.waitForTimeout(300); await p.keyboard.press('F9'); assert(/Stop key pressed/.test(await T('simMsg'))); ok('simulator uses the chosen stop key');
+  await p.keyboard.press('Insert'); await p.waitForTimeout(300); assert.equal(await T('play'), 'Pause'); await p.keyboard.press('F9'); assert(/Stop key pressed at 0:/.test(await T('simMsg'))); await p.locator('#board .start').click(); await p.waitForTimeout(200); await p.locator('#board .stop').click(); assert.equal(await T('play'), 'Start again'); if (shots) await p.screenshot({ path: shots + '/sim.png' }); ok('start and stop keys work in the simulator, pressed or clicked');
+
   // The playground
   const y = await b.newPage({ viewport: { width: 1280, height: 1150 } }), Y = id => y.locator('#' + id).textContent(); y.on('pageerror', e => errs.push(e.message));
   await y.goto('file://' + path.join(__dirname, '../playground.html')); await y.click('#play'); await y.waitForTimeout(6000); if (shots) await y.screenshot({ path: shots + '/play.png' });
@@ -34,12 +41,13 @@ const { chromium } = require('playwright'), assert = require('assert'), path = r
   // A pretend USB keyboard behind the real WebHID code, first without the add-on, then with it.
   const q = await b.newPage({ viewport: { width: 1440, height: 860 } }); q.on('pageerror', e => errs.push(e.message));
   await q.addInitScript(() => { const hid = new EventTarget(); hid.getDevices = async () => []; hid.requestDevice = async () => [window.dev]; Object.defineProperty(navigator, 'hid', { value: hid }); });
+  await q.addInitScript(() => localStorage.setItem('keyscript.keys', '{"stop":9,"start":46,"pending":true}'));
   await q.goto('file://' + path.join(__dirname, '../index.html'));
   await q.evaluate(() => { const d = new EventTarget(); Object.assign(d, { productName: 'promise87', collections: [{ usagePage: 0xFF60, usage: 0x61 }], opened: false, old: true, async open() { this.opened = true; }, async close() { this.opened = false; },
     async sendReport(id, o) { const say = r => { const e = new Event('inputreport'); e.data = new DataView(r.buffer); d.dispatchEvent(e); }; if (id !== 0 || o.length !== 32) throw Error('size'); if (d.old) { const r = Uint8Array.from(o); r[0] = 0xFF; return setTimeout(() => say(r), 1); } d.demo.reply = say; return d.demo.send(o); } });
     d.demo = new DemoLink(() => {}); d.demo.open(() => {}); window.dev = d; });
   await q.click('#connect'); await q.waitForSelector('#noAdd[open]'); await q.click('#noAdd button'); ok('explains missing firmware');
-  await q.evaluate(() => { dev.old = false; }); await q.click('#connect'); await q.waitForFunction(() => /promise87/.test(document.getElementById('conn').textContent)); await q.fill('#delay', '0'); await q.locator('#delay').blur(); await q.click('#start'); await q.waitForFunction(() => document.getElementById('state').textContent === 'Running');
+  await q.evaluate(() => { dev.old = false; }); await q.click('#connect'); await q.waitForFunction(() => /promise87/.test(document.getElementById('conn').textContent)); assert.equal(await q.evaluate(() => dev.demo.stop), 9); assert.equal(await q.evaluate(() => keys.pending), false); ok('chosen keys are sent on connecting'); await q.fill('#delay', '0'); await q.locator('#delay').blur(); await q.click('#start'); await q.waitForFunction(() => document.getElementById('state').textContent === 'Running');
   const before = await q.evaluate(() => JSON.stringify(cur)); await q.keyboard.press('Delete'); await q.keyboard.press('Enter'); assert.equal(await q.evaluate(() => JSON.stringify(cur)), before); ok('typed keys can’t edit the script while it runs');
   await q.evaluate(() => dev.demo.pressStop()); await q.waitForFunction(() => /stop key/.test(document.getElementById('info').textContent)); ok('stop key is reported');
   assert.deepEqual(errs, []); await b.close(); console.log('\nAll interface tests passed');
