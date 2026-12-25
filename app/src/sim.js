@@ -19,7 +19,7 @@ const sim = (() => {
   navigator.keyboard?.getLayoutMap?.().then(m => layout = m, () => {});
   const seen = () => [...new Set([...[...scriptDown].filter(u => !broken.has(u)), ...seenMine])].sort((a, b) => ORDER(a) - ORDER(b));
   const combo = u => MODS(u) ? short(u) : [...seen().filter(x => MODS(x) && x !== u), u].map(short).join(' + ');
-  function log(cls, text) { const li = document.createElement('li'); li.className = cls; li.textContent = (cls === 'y' ? 'You: ' : 'Script: ') + text; g('log').prepend(li); while (g('log').children.length > 12) g('log').lastChild.remove(); }
+  function log(cls, text) { const li = document.createElement('li'); li.className = cls; const b = document.createElement('b'), s = document.createElement('span'), w = document.createElement('time'); b.textContent = { y: 'You', s: 'Script', n: 'Page' }[cls]; s.textContent = text; w.textContent = t > 0 ? clock(t) : ''; li.append(b, s, w); g('log').prepend(li); g('log').scrollTop = 0; while (g('log').children.length > 40) g('log').lastChild.remove(); }
   function type(u, ch, own) { // a rough page of text; combinations with Ctrl, Alt, AltGr or Win are only named in the list
     const m = seen().filter(MODS), shift = m.some(x => x === 0xE1 || x === 0xE5), other = m.some(x => x !== 0xE1 && x !== 0xE5 && !(own && seenMine.has(x) && !scriptDown.has(x) && x === 0xE6));
     if (other || MODS(u)) return; if (u === 0x2A) paper = [...paper].slice(0, -1).join(''); else if (u === 0x28 || u === 0x58) paper += '\n'; else if (u === 0x2C) paper += ' '; else if (u === 0x2B) paper += '\t';
@@ -29,29 +29,41 @@ const sim = (() => {
   const scriptChar = u => { const k = KS.byUsage.get(u); return layout?.get(k[0]) || (k[2].length === 1 ? k[2].toLowerCase() : /^Num .$/.test(k[2]) ? k[2][4] : ''); };
   function light() {
     const me = new Set([...mine.values()].map(m => m.u)); for (const c of caps) c.el.classList.toggle('me', c.usage != null && me.has(c.usage));
-    const s = seen(); g('sees').textContent = 'Your computer sees: ' + (s.length ? s.map(short).join(' + ') : 'no keys');
+    for (const c of caps) c.el.classList.toggle('cut', c.usage != null && broken.has(c.usage) && scriptDown.has(c.usage));
+    now(); const s = seen(); g('sees').textContent = 'Your computer sees: ' + (s.length ? s.map(short).join(' + ') : 'no keys');
   }
   function releaseMine() { mine.clear(); seenMine.clear(); light(); }
   function clearAll() { seenMine.clear(); scriptDown = new Set(); broken.clear(); light(); } // what the firmware does when it stops
   function listening() { const on = document.hasFocus(); g('listen').className = on ? '' : 'off'; g('listen').textContent = on ? 'Listening to your keyboard. Press any key to see what it does.' : 'Click here, then press keys on your keyboard.'; }
+  // One plain sentence about what the script is doing right now.
+  function now() {
+    const box = g('nowBox'), up = [...broken].filter(u => scriptDown.has(u)), held = [...scriptDown].filter(u => !broken.has(u)), next = u => holds.find(h => h.a > t && (u == null || h.k === u)), wait = h => sec(Math.max(0, h.a - t)); box.className = ''; let s;
+    if (!running()) s = t > 0 ? 'The script has stopped. Only your own keys do anything now.' : 'The script isn’t running yet. Only your own keys do anything now.';
+    else if (speed > 10) s = `The script is running ${speed} times faster than real life.`;
+    else if (up.length) { const u = up[0], h = next(u); box.className = 'cut'; s = `${short(u)} is up because you let go of it. ` + (h ? `The script presses it again in ${wait(h)}.` : 'The script won’t press it again this session.'); }
+    else if (held.length) s = 'The script is holding ' + held.map(u => `${short(u)} (${sec(t - holds.findLast(h => h.k === u && h.a <= t).a)} so far)`).join(' and ') + '.';
+    else { const h = next(); s = h ? `The script is between presses. It presses ${short(h.k)} in ${wait(h)}.` : 'The script has nothing left to press.'; }
+    if (running() && !playing) s = 'Paused. ' + s; if (box.textContent !== s) box.textContent = s;
+  }
   const typingIn = e => e.target.closest?.('textarea,select,input:not([type=range]):not([type=checkbox])');
   addEventListener('keydown', e => {
     if (!simActive() || !run || document.querySelector('dialog[open]') || typingIn(e)) return;
     const onButton = e.target.closest?.('button,summary,a,input'), browserKey = e.key === 'Tab' || e.metaKey || e.ctrlKey && !e.getModifierState('AltGraph') && !/^Control/.test(e.code); // keep the page usable by keyboard
     if (!browserKey && !(onButton && ['Enter', 'Space'].includes(e.code))) e.preventDefault(); if (e.repeat || mine.has(e.code)) return;
     // Windows sends a made-up Left Ctrl just before AltGr.
-    if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && mine.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { mine.delete('ControlLeft'); seenMine.delete(0xE0); if (/^You: Left Ctrl/.test(g('log').firstChild?.textContent)) g('log').firstChild.remove(); }
-    const k = KS.byCode.get(e.code), p = codePos(e.code); if (!k) { log('y', (e.key || 'A key') + ' (this page can’t follow that key)'); return; }
+    if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && mine.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { mine.delete('ControlLeft'); seenMine.delete(0xE0); if (/^You pressed Left Ctrl\.$/.test(g('log').firstChild?.children[1].textContent)) g('log').firstChild.remove(); }
+    const k = KS.byCode.get(e.code), p = codePos(e.code); if (!k) { log('y', `You pressed ${e.key || 'a key'}. This page can’t show that key.`); return; }
     mine.set(e.code, { u: k[1], at: performance.now(), special: p != null && (p === keys.stop || p === keys.start) });
-    if (p != null && p === keys.stop) { log('y', running() ? 'Stop key. Everything stops.' : 'Stop key. Nothing is running, so nothing happens.'); stopNow(); light(); return; }
-    if (p != null && p === keys.start) { log('y', running() ? 'Start key. It’s already running, so nothing happens.' : 'Start key. The script starts, in real time.'); if (!running()) { speed = 1; startKey(); } light(); return; }
-    broken.delete(k[1]); seenMine.add(k[1]); log('y', combo(k[1]) + (p == null ? ' (not on this drawing)' : '')); type(k[1], e.key, true); light();
+    if (p != null && p === keys.stop) { log('y', running() ? 'You pressed the stop key. Everything stops and every key is released.' : 'You pressed the stop key. Nothing is running, so nothing happens.'); stopNow(); light(); return; }
+    if (p != null && p === keys.start) { log('y', playing ? 'You pressed the start key. The script is already running, so nothing happens.' : 'You pressed the start key. The script runs in real time.'); if (!playing) { speed = 1; marks(); startKey(); } light(); return; }
+    const shared = scriptDown.has(k[1]) && !broken.has(k[1]); broken.delete(k[1]); seenMine.add(k[1]);
+    log('y', `You pressed ${combo(k[1])}.` + (shared ? ' The script is already holding it. When you let go, it’s released for the script too.' : p == null ? ' It isn’t on this drawing, so nothing lights up.' : '')); type(k[1], e.key, true); light();
   });
   addEventListener('keyup', e => {
-    if (e.code === 'PrintScreen' && simActive() && run && !mine.has(e.code) && !document.querySelector('dialog[open]')) log('y', 'Print Screen'); // Windows only reports letting go
-    const m = mine.get(e.code); if (!m) return; mine.delete(e.code); if (!m.special) { const s = (performance.now() - m.at) / 1000, both = scriptDown.has(m.u) && !broken.has(m.u); seenMine.delete(m.u); if (both) broken.add(m.u); if (both || s >= 1) log('y', `Let go of ${short(m.u)}` + (both ? '. The script was holding it too, so it’s released.' : ` after ${s.toFixed(1)} s`)); } light();
+    if (e.code === 'PrintScreen' && simActive() && run && !mine.has(e.code) && !document.querySelector('dialog[open]')) log('y', 'You pressed Print Screen.'); // Windows only reports letting go
+    const m = mine.get(e.code); if (!m) return; mine.delete(e.code); if (!m.special) { const s = (performance.now() - m.at) / 1000, both = scriptDown.has(m.u) && !broken.has(m.u); seenMine.delete(m.u); if (both) broken.add(m.u); if (both || s >= 1) log('y', both ? `You let go of ${short(m.u)}. The script was holding it too, so it’s up for both of you until the script presses it again.` : `You let go of ${short(m.u)} after ${s.toFixed(1)} s.`); } light();
   });
-  addEventListener('blur', () => { releaseMine(); listening(); }); addEventListener('focus', listening); g('listen').onclick = () => { window.focus(); listening(); };
+  addEventListener('blur', () => { if (simActive() && run && mine.size) log('n', 'Something else took over, such as a Windows shortcut. Click this page to keep testing.'); releaseMine(); listening(); }); addEventListener('focus', listening); g('listen').onclick = () => { window.focus(); listening(); };
   // After a mouse click, don't leave a button focused: Space and Enter should reach the pretend keyboard.
   g('simView').addEventListener('click', e => { if (e.detail > 0) e.target.closest('button')?.blur(); listening(); });
   g('liveClear').onclick = () => { paper = ''; g('paper').textContent = ''; g('log').replaceChildren(); };
@@ -84,13 +96,13 @@ const sim = (() => {
     const inFrame = x => !idle && x > prev && x <= t, held = new Set(), up = new Set(), tapped = new Set();
     for (const h of holds) { if (idle || h.a > t) break; if (h.b > t) held.add(h.k); if (inFrame(h.b)) up.add(h.k); if (inFrame(h.a)) tapped.add(h.k); }
     const slow = speed <= 10; // at high speed the list would be a blur
-    for (const h of holds) { if (h.a > t) break; if (!playing && !inFrame(h.b)) continue; if (inFrame(h.a)) { broken.delete(h.k); scriptDown.add(h.k); if (slow) { log('s', combo(h.k)); type(h.k, scriptChar(h.k)); } } if (inFrame(h.b)) { broken.delete(h.k); scriptDown.delete(h.k); seenMine.delete(h.k); if (slow && !h.cut && h.b - h.a >= 1000) log('s', `Let go of ${short(h.k)} after ${sec(h.b - h.a)}`); } }
+    for (const h of holds) { if (h.a > t) break; if (!playing && !inFrame(h.b)) continue; if (inFrame(h.a)) { broken.delete(h.k); scriptDown.add(h.k); if (slow) { log('s', `The script pressed ${combo(h.k)}.`); type(h.k, scriptChar(h.k)); } } if (inFrame(h.b)) { const early = broken.has(h.k), yours = seenMine.has(h.k); broken.delete(h.k); scriptDown.delete(h.k); seenMine.delete(h.k); if (slow && !h.cut && (early || yours || h.b - h.a >= 1000)) log('s', early ? `The script finished its turn with ${short(h.k)}. It was already up because you let go of it.` : `The script let go of ${short(h.k)} after ${sec(h.b - h.a)}.` + (yours ? ' You’re still pressing it, but your computer sees it as released.' : '')); } }
     scriptDown = held; light();
     // Show quick taps and lifts for one frame even when they fall between frames.
     for (const c of caps) if (c.usage && !c.stop) c.el.classList.toggle('on', held.has(c.usage) ? !broken.has(c.usage) && !(up.has(c.usage) && playing) : playing && tapped.has(c.usage));
     const its = holds.filter(h => h.k === key && h.a <= t), done = its.filter(h => h.b <= t && !h.cut), len = done.map(h => h.b - h.a), avg = v => v.length ? sec(v.reduce((a, b) => a + b, 0) / v.length) : '–', lifts = its.map(h => h.lift).filter(x => x != null);
-    const down = its.reduce((a, h) => a + Math.min(h.b, t) - h.a, 0), now = held.has(key) ? sec(t - its[its.length - 1].a) : 'Up';
-    g('figs').innerHTML = [[holds.filter(h => h.a <= t).length.toLocaleString(), 'presses, all keys'], [done.length.toLocaleString(), 'full holds'], [now, 'held right now'], [avg(len), 'average hold'], [len.length ? sec(Math.min(...len)) : '–', 'shortest'], [len.length ? sec(Math.max(...len)) : '–', 'longest'], [avg(lifts), 'average time up'], [t ? Math.round(down / t * 100) + '%' : '–', 'of the time held']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+    const down = its.reduce((a, h) => a + Math.min(h.b, t) - h.a, 0), heldNow = held.has(key) && !broken.has(key) ? sec(t - its[its.length - 1].a) : 'Up';
+    g('figs').innerHTML = [[holds.filter(h => h.a <= t).length.toLocaleString(), 'presses, all keys'], [done.length.toLocaleString(), 'full holds'], [heldNow, 'held right now'], [avg(len), 'average hold'], [len.length ? sec(Math.min(...len)) : '–', 'shortest'], [len.length ? sec(Math.max(...len)) : '–', 'longest'], [avg(lifts), 'average time up'], [t ? Math.round(down / t * 100) + '%' : '–', 'of the time held']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
     const [lo, mid, hi] = rules(), n = f => len.filter(f).length, pct = x => len.length ? ` (${Math.round(x / len.length * 100)}%)` : '';
     const out = (i, x, cls, p) => { g('o' + i).textContent = x ? x.toLocaleString() + (p ? pct(x) : ' holds') : 'none'; g('o' + i).className = len.length ? cls : ''; };
     const a = n(x => x < lo), b = n(x => x > mid), c = n(x => x > hi); out(0, a, a ? 'over' : 'good'); out(1, b, '', 1); out(2, c, c ? 'over' : 'good');

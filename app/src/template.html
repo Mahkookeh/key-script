@@ -16,12 +16,14 @@
 <div id="simBody">
 <div id="listen" role="status"></div>
 <svg id="board" role="img" aria-label="Keyboard showing which keys are pressed"></svg>
-<div class="legend muted"><span><i class="lme"></i>You</span><span><i class="lon"></i>Script</span><span id="sees"></span></div>
+<div class="legend muted"><span><i class="lme"></i>You</span><span><i class="lon"></i>Script</span><span><i class="lbr"></i>Script’s key, released early by you</span><span id="sees"></span></div>
+<div id="nowBox"></div>
 <div class="simbar"><button id="play" class="primary">Start</button><button id="simStop">Stop</button><button id="again">New random run</button><button id="skip">Skip to end</button><span class="seg" id="speeds" role="group" aria-label="Speed"></span></div>
 <div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Position in the session"><b id="clock"></b></div>
 <div id="simMsg" class="muted" role="status"></div>
-<div class="live"><div><div class="row between"><h2>What would be typed</h2><button id="liveClear">Clear</button></div><div id="paper"></div></div><div><h2>What just happened</h2><ol id="log"></ol></div></div>
+<div class="live"><div><div class="row between"><h2>What would be typed</h2><button id="liveClear">Clear</button></div><div id="paper"></div></div><div><div class="row between"><h2>What just happened</h2><span class="muted">Newest at the top</span></div><ol id="log"></ol></div></div>
 <div id="figs"></div>
+<div class="muted">These numbers show the script’s own plan. They don’t count keys you press or let go of yourself.</div>
 <div class="row between"><h2>Every hold of <select id="simKey" aria-label="Key to measure"></select></h2><span class="muted">Taller bars are longer holds</span></div>
 <svg id="holds" role="img" aria-label="Length of each hold through the session"></svg>
 <h2>Check against your limits</h2>
