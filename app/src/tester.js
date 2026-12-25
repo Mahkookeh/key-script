@@ -12,7 +12,7 @@ const tester = (() => {
   function redraw() { caps = drawBoard(g('testBoard'), board.keys); down.clear(); tested.clear(); last = null; paint(); }
   function paint() {
     const held = new Set([...down.values()].map(d => d.u));
-    for (const c of caps) { const s = c.pos === keys.stop, a = c.pos === keys.start; c.el.classList.toggle('dn', held.has(c.usage)); c.el.classList.toggle('ok', tested.has(c.usage) || s && pass.stop || a && pass.start); c.el.classList.toggle('sk', s); c.el.classList.toggle('ak', a); }
+    for (const c of caps) { const s = c.pos === keys.stop, a = c.pos === keys.start; c.el.classList.toggle('dn', held.has(c.usage)); c.el.classList.toggle('ok', PLAY || !s && !a ? tested.has(c.usage) : s ? pass.stop : pass.start); c.el.classList.toggle('sk', s); c.el.classList.toggle('ak', a); }
     const n = caps.filter(c => c.usage && tested.has(c.usage)).length; g('testCount').textContent = `${n} of ${caps.filter(c => c.usage).length} keys seen`;
     g('testHeld').textContent = held.size ? 'Down right now: ' + [...held].map(nice).join(' + ') : last ? `Last key: ${nice(last.u)}, held ${secs(last.ms)}` : 'No keys pressed yet';
     g('testNote').textContent = note; g('testNote').hidden = !note;
@@ -42,7 +42,7 @@ const tester = (() => {
     down.set(e.code, row(k[1], performance.now())); tested.add(k[1]); beep(e.code, k[1]); if (own && running() && KEYS.includes(e.code) && ++hits >= 4) pass.typed = 1;
     const p = codePos(e.code); note = '';
     if (p != null && p === keys.stop) note = `Your computer received ${posName(p)}. With Key Script installed it never should, because the keyboard keeps its stop key to itself. Either you pressed it on another keyboard, or this one doesn’t have Key Script or uses a different stop key.`;
-    else if (p != null && p === keys.start) note = `Your computer received ${posName(p)}, so it acted as a normal key and didn’t start anything. That means there’s no script on the keyboard right now. Send one with a Run button above. ${kb?.room ? '' : 'Unplugging the keyboard erases the script.'}`;
+    else if (p != null && p === keys.start) note = `Your computer received ${posName(p)}, so it acted as a normal key and didn’t start anything. That means there’s no script on the keyboard right now. Click ${pass.typed ? 'Run again' : 'Run check'} above first. ${kb?.room ? '' : 'Unplugging the keyboard erases the script.'}`;
     paint(); checks();
   }, true);
   let ctrlSeen = false;
@@ -60,7 +60,9 @@ const tester = (() => {
     busy = starting = false; controls();
   }
   // Called whenever the keyboard's state is refreshed. Notices starts and stops made with the keyboard's own keys.
+  let seenKb = null;
   function tick() {
+    if (kb && kb !== seenKb) { seenKb = kb; pass = { typed: 0, stop: false, start: false }; was = 0; hits = 0; own = mine = false; note = ''; } // plugged in again, maybe with a new version: check afresh
     const s = kb && !kb.link.demo && st ? st.state : 0, go = s >= 2;
     if (go && was < 2) { if (starting || busy || mine) mine = false; else if (view === 'test') pass.start = true; }
     if (!go && was >= 2 && st?.reason === 3) pass.stop = true;
@@ -74,8 +76,8 @@ const tester = (() => {
     g('checks').replaceChildren(
       item(real, 'Key Script is installed', real ? `Yes. ${kb.name} answered.` : 'Connect the keyboard and it will answer if the flash worked.', ...real ? [] : [btn('Connect', () => $('connect').click(), true)]),
       item(pass.typed, 'The keyboard can press keys by itself', pass.typed ? 'Yes. A S D F arrived without you touching them.' : go && own ? 'Hands off. A S D F should light up below.' : 'Types A S D F over and over for up to a minute. ' + (kb?.room ? 'Your saved script is kept.' : 'This replaces the script on the keyboard.'), ...real ? [btn(go && own ? 'Stop' : pass.typed ? 'Run again' : 'Run check', () => go ? halt() : runCheck(), !pass.typed, busy || go && !own)] : []),
-      item(pass.stop, `${stop} stops it`, pass.stop ? 'Yes. The keyboard stopped and let go of every key.' : go ? `Press ${stop} on the keyboard now.` : !real ? 'Connect the keyboard first.' : 'Start something first, then press it while it runs.'),
-      item(pass.start, `${start} starts it`, pass.start ? 'Yes. The keyboard started without this page.' : go ? `Stop it first, then press ${start}.` : !real ? 'Connect the keyboard first.' : st.state === 0 ? 'There’s no script on the keyboard yet, so this key does nothing special.' : `Press ${start} on the keyboard now.`));
+      item(pass.stop, `${stop} stops it`, pass.stop ? 'Yes. The keyboard stopped and let go of every key.' : go ? `Press ${stop} on the keyboard now.` : !real ? 'Connect the keyboard first.' : `Click ${pass.typed ? 'Run again' : 'Run check'} above, then press ${stop} while A S D F are arriving.`),
+      item(pass.start, `${start} starts it`, pass.start ? 'Yes. The keyboard started without this page.' : go ? `Stop it first, then press ${start}.` : !real ? 'Connect the keyboard first.' : st.state === 0 ? `Do the ${stop} step first. There’s no script on the keyboard yet, so ${start} is just a normal key.` : `Press ${start} on the keyboard now.`));
     const all = real && pass.typed && pass.stop && pass.start; g('checkDone').hidden = !all; g('checkDone').lastChild.textContent = ' Your keyboard is ready.' + (kb?.room ? '' : ' Send your own script again before you use it, because the check replaced it.'); g('runMine').disabled = !real || busy || go || !enc || enc.tooBig; g('runMine').textContent = `Run “${cur.name}” here`;
   }
   g('runMine').onclick = () => { own = false; note = ''; $('start').click(); };
