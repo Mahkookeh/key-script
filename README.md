@@ -1,88 +1,63 @@
 # Key Script
 
-Randomized key-press scripts that run on a **Promise 87** keyboard, with loops, a time limit and a dedicated stop key.
+Make a keyboard press keys by itself, with natural random timing, loops, a time limit and an emergency stop key.
+The script runs inside the keyboard, so nothing needs to stay open on your computer.
 
-**[Open the playground](https://mahkookeh.github.io/key-script/playground.html)** (no keyboard needed) or **[open the app](https://mahkookeh.github.io/key-script/)** (Chrome or Edge).
+**[Start here: mahkookeh.github.io/key-script](https://mahkookeh.github.io/key-script/)** (Chrome or Edge on a computer)
 
-- `playground.html`: plays a full session at up to 300× speed on a drawn keyboard, with press counts, hold lengths and a check
-  against your own limits. It runs the same script logic as the firmware.
-- `index.html`: the app, which includes the same simulator. Open it in Chrome or Edge. Click **Try the demo** to use it without a keyboard.
-- `firmware/`: the keyboard add-on, ready to flash, plus its source.
+The guide on that page takes you through everything. You don't need to know anything about keyboards:
 
-## 1. Check that your board is supported
+1. **Your keyboard:** it checks what's plugged in, or you search for yours. Any size works, from number pads to full size.
+2. **Your script:** answer a few questions, or type the keys once and let it copy you.
+3. **Test it:** watch a whole session on a pretend keyboard, up to 300 times faster.
+4. **Install it:** download the file made for your keyboard and follow the steps for it.
+5. **Run it:** connect, start, and check that your stop key works.
 
-The add-on is for the wired boards that use QMK. On the bottom of the PCB, look for its name.
+## Will it work with my keyboard?
 
-| Your board | File |
-|---|---|
-| Bottom row **with** Windows keys (P2) | `promise87_ansi_keyscript.hex` |
-| Winkeyless, **blocked-off** bottom corners (P1) | `promise87_wkl_keyscript.hex` |
-| P3 (soldered) | Not confirmed. Check with VIA as below. |
-| P4 (Bluetooth) | **Don't flash.** It uses different firmware. |
+It works with keyboards that run [QMK](https://qmk.fm), a free keyboard program. There are about 3,700 models in the list.
 
-To confirm, go to `chrome://device-log` in Chrome and plug the keyboard in. The product ID is 5 (`0x0005`) for the
-ansi file and 6 (`0x0006`) for the wkl file. If you see anything else, stop. The ID alone isn't proof, so the PCB name must match too.
+- Ordinary keyboards from Logitech, Razer, Corsair and similar brands don't run QMK, so it can't be installed on them.
+- Some keyboards run a private version of QMK made by the manufacturer. Those may not be in the list, or may lose features
+  such as wireless when you install this.
+- A few older keyboards don't have enough memory. The guide tells you before you download anything.
 
-## 2. Back up
-
-Flashing resets your VIA settings. In [VIA](https://usevia.app), use **Save + Load → Save** first, and load that file
-again afterwards. Your macros are in it too.
-
-The keyboard's current firmware can't be saved this way. To go back to normal QMK with VIA, flash the matching
-`_plain_via.hex` file. It's built from current QMK and isn't the maker's original file.
-
-## 3. Flash
-
-1. Install [QMK Toolbox](https://qmk.fm/toolbox) and have a second keyboard or the on-screen keyboard handy.
-2. Open the `.hex` file for your board.
-3. Unplug the keyboard, hold **Esc**, and plug it back in. Or press the reset switch on the PCB.
-4. When QMK Toolbox shows an **Atmel DFU** device, click **Flash**. Don't unplug until it finishes.
-5. Load your saved layout in VIA.
-
-If something goes wrong, repeat from step 3. Flashing doesn't replace the bootloader.
-
-## 4. First run
-
-1. Open `index.html`, click **Connect keyboard** and choose the Promise 87.
-2. Open a plain text editor. In the app, set **Stop after** to 1 minute and click **Start**, then click the editor.
-3. Press **Pause**. Typing should stop at once. **Do this before any long session.**
+The files are built automatically and most haven't been tried on a real keyboard. Choose your exact model, and do the
+one-minute stop test in step 5 before any long run.
 
 ## Stopping
 
-Any of these stops the script and releases every key:
+Any of these stops the script and lets go of every key:
 
-- the stop key (**Pause** by default; use **Change** in the app to pick another, with or without the keyboard connected)
-- the STOP button in the app
-- the time limit, at most 4 hours
-- the PC sleeping, or the keyboard being unplugged
+- the stop key, which does nothing else (Pause if your keyboard has one, otherwise the key you choose)
+- the STOP button on the page
+- the time limit (4 hours at most)
+- the computer sleeping, or the keyboard being unplugged
 
-The stop key does nothing else, so it no longer works as an ordinary key. It works even if the app is closed.
+The keyboard refuses to start a script until it has a stop key.
+
+## Saving
+
+Scripts save by themselves in your browser. Use **Export** on the Edit page for a backup, and **Import** to load one.
+`altgr-hold.json` is an example. The keyboard keeps the last script you sent until it loses power.
 
 ## How random times are picked
 
-- **Normally:** the average of three random picks, so times bunch around the middle of the range. Turn off "Favor the
-  middle" to make every time in the range equally likely.
-- **Tuned:** click **Tune** on a step. Sliding toward **Longer** makes several random picks and keeps the longest; the further you
-  slide, the more picks. **Shorter** keeps the shortest. The chart shows the result.
-
-Tuning never goes outside the range. Each session starts from a new random seed.
-`altgr-hold.json` is a ready-made example: use **Import** to load it.
-
-## Good to know
-
-- Closing the app doesn't stop a script. The keyboard runs it by itself.
-- Scripts are saved in your browser. Use **Export** to back them up.
-- The keyboard keeps the last script until it loses power. The start key (**Scroll Lock**) runs it again.
-- Don't start a VIA macro just before a script: VIA macros block the keyboard until they end. They're disabled during a script.
+Normally it averages three random picks, so times bunch around the middle of your range. **Tune** on the Edit page leans a
+range longer or shorter by making several picks and keeping the longest or shortest. Times never go outside your range.
 
 ## For developers
 
-```
-node app/build.js     # src/ -> index.html and playground.html
-node test/test.js     # firmware engine and encoder (needs gcc)
-node test/ui.js       # the page, in headless Chrome (needs Playwright)
-```
+| Folder | What's in it |
+|---|---|
+| `app/src/` | The page. `node app/build.js` turns it into `index.html` and `playground.html`. |
+| `firmware/module/keyscript/` | The add-on, a QMK community module. `engine.c` has no QMK dependency. |
+| `keyboards/` | The keyboard list and drawings, made by `tools/catalog.py`. |
+| `tools/build.py` | Builds firmware for one keyboard or all of them. |
+| `test/` | `node test/test.js` (needs gcc) and `node test/ui.js` (needs Playwright). |
 
-To build the firmware, copy `firmware/keyscript/` and the board's default `keymap.c` into
-`keyboards/wuque/promise87/<ansi|wkl>/keymaps/keyscript/` in QMK (built from commit `8994cbebf5`), then run
-`make wuque/promise87/<ansi|wkl>:keyscript`. The firmware is GPL-2.0-or-later, like QMK.
+To add Key Script to your own keymap, copy `firmware/module/keyscript` into QMK's `modules` folder and add
+`{"modules": ["keyscript"]}` to `keymap.json` in your keymap.
+
+GitHub builds every keyboard when the add-on changes and puts the files on the `firmware` branch. `firmware/QMK_COMMIT` sets
+the QMK version. The firmware is GPL-2.0-or-later, like QMK.

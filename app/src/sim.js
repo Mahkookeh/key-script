@@ -1,20 +1,14 @@
 // The Simulate view: plays a whole session at high speed with the same engine as the keyboard.
-// Chosen stop and start keys, by position. pending = chosen here but not yet sent to the keyboard.
-let keys = { stop: 16, start: 15, pending: false };
-try { const k = JSON.parse(localStorage.getItem('keyscript.keys')); if (k && BOARD.some(b => b[5] === k.stop) && BOARD.some(b => b[5] === k.start) && k.stop !== k.start) keys = k; } catch { }
-const codePos = code => { const k = KS.byCode.get(code); return k && BOARD.find(b => b[4] === k[2])?.[5]; };
-const PLAY = document.body.classList.contains('play');
 const sim = (() => {
   const g = id => document.getElementById(id), name = u => KS.byUsage.get(u)[2], sec = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
   const clock = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   let run = null, holds = [], t = 0, prev = 0, playing = false, speed = 60, raf = 0, last = 0, key = 0, limit = 0, stopped = false, caps = [];
   const NS = 'http://www.w3.org/2000/svg', el = (n, a, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; parent.append(e); return e; };
 
-  function drawBoard(svg, click) { return BOARD.map(([x, y, w, cap, full, pos]) => { const U = 40, k = el('g', {}, svg); el('rect', { x: x * U + 2, y: y * U + 2, width: w * U - 4, height: U - 4, rx: 5 }, k); const text = el('text', { x: (x + w / 2) * U, y: y * U + 25 }, k, cap); if (click) k.onclick = () => click(pos); return { el: k, text, cap, pos, usage: KS.KEYS.find(z => z[2] === full)?.[1] }; }); }
-  caps = drawBoard(g('board'), pos => { if (pos === keys.stop) stopNow(); if (pos === keys.start) startKey(); });
+  const redraw = () => { caps = drawBoard(g('board'), board.keys, pos => { if (pos === keys.stop) stopNow(); if (pos === keys.start) startKey(); }); }; redraw();
   function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; } hint(); }
-  const posLabel = p => BOARD.find(b => b[5] === p)[4];
-  function hint() { if (t === 0 && !playing) g('simMsg').textContent = `Press ${posLabel(keys.start)} to start and ${posLabel(keys.stop)} to stop, or click them on the keyboard above.`; }
+  const posLabel = posName;
+  function hint() { if (t === 0 && !playing) g('simMsg').textContent = keys.stop == null ? 'Click Start, then Stop. You can choose stop and start keys under “Stop and start keys”.' : `Press ${keys.start == null ? 'the Start button' : posLabel(keys.start)} to start and ${posLabel(keys.stop)} to stop, or click the colored keys on the keyboard above.`; }
   for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }
   const marks = () => { for (const b of g('speeds').children) { b.classList.toggle('on', +b.dataset.s === speed); b.setAttribute('aria-pressed', +b.dataset.s === speed); } };
 
@@ -81,8 +75,6 @@ const sim = (() => {
     if (!len.length) return g('manyOut').textContent = 'No full holds in these sessions.'; const [lo, mid, hi] = rules(), n = f => len.filter(f).length, S = v => v.reduce((a, b) => Math.min(a, b)), M = v => v.reduce((a, b) => Math.max(a, b)), no = x => x ? x.toLocaleString() : 'None';
     g('manyOut').textContent = `${len.length.toLocaleString()} holds, ${S(counts).toLocaleString()}–${M(counts).toLocaleString()} per session. Shortest ${sec(S(len))}, longest ${sec(M(len))}. ${no(n(x => x < lo))} under ${lo / 1000} s, ${no(n(x => x > hi)).toLowerCase()} over ${hi / 1000} s, ${Math.round(n(x => x > mid) / len.length * 100)}% over ${mid / 1000} s.`;
   };
-  addEventListener('keydown', e => { if (view !== 'sim' || e.repeat || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea') && !e.target.matches('[type=range],[type=checkbox]')) return; const p = codePos(e.code); if (p === keys.stop) { e.preventDefault(); stopNow(); } if (p === keys.start) { e.preventDefault(); startKey(); } });
-  return { reset, drawHolds, drawBoard, setStop, pause() { playing = false; } };
+  addEventListener('keydown', e => { if (!simActive() || e.repeat || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea') && !e.target.matches('[type=range],[type=checkbox]')) return; const p = codePos(e.code); if (p == null) return; if (p === keys.stop) { e.preventDefault(); stopNow(); } if (p === keys.start) { e.preventDefault(); startKey(); } });
+  return { reset, drawHolds, setStop, redraw() { redraw(); if (run) reset(); }, get ran() { return stopped; }, pause() { playing = false; } };
 })();
-function show(v) { view = v; $('editView').hidden = v !== 'edit'; $('simView').hidden = v !== 'sim'; for (const [b, x] of [['tabEdit', 'edit'], ['tabSim', 'sim']]) { $(b).classList.toggle('on', v === x); $(b).setAttribute('aria-pressed', v === x); } }
-document.getElementById('tabEdit').onclick = () => { sim.pause(); show('edit'); refresh(); }; document.getElementById('tabSim').onclick = () => { show('sim'); refresh(); };

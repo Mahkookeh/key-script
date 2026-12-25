@@ -3,6 +3,7 @@
 
   python3 tools/catalog.py QMK_DIR [--limit N]
 
+Each key is [x, y, width, height, row*256+column, USB key number, (rotation, centre x, centre y)].
 Writes keyboards/index.json (one row per keyboard) and keyboards/NN.json (drawings, 64 groups).
 """
 import json, os, re, sys, contextlib, io
@@ -26,15 +27,34 @@ def crc16(b):
     return c
 
 
+def load_usages():
+    """QMK key names -> USB key numbers, for ordinary keys only."""
+    import hjson
+    d = hjson.loads((qmk / 'data/constants/keycodes/keycodes_0.0.1_basic.hjson').read_text())['keycodes']
+    u = {}
+    for num, k in d.items():
+        n = int(num, 16)
+        if 0x04 <= n <= 0xA4 or 0xE0 <= n <= 0xE7:
+            for name in [k['key'], *k.get('aliases', [])]:
+                u[name] = n
+    # Combined keys: named after what they type on their own.
+    u.update({k: 0x29 for k in ('QK_GESC', 'KC_GESC', 'QK_GRAVE_ESCAPE')})
+    u.update({'SC_LSPO': 0xE1, 'KC_LSPO': 0xE1, 'SC_RSPC': 0xE5, 'KC_RSPC': 0xE5, 'SC_LCPO': 0xE0, 'SC_RCPC': 0xE4, 'SC_SENT': 0x28, 'KC_SFTENT': 0x28})
+    return u
+
+
+USAGE = load_usages()
+
+
 def basic(kc):
-    """Reduce a keycode to the plain key it types, or a layer marker."""
+    """The USB number of the plain key a keycode types, -1 for a layer (Fn) key, 0 for anything else."""
     kc = kc.strip()
-    m = re.match(r'(?:LT|MT|\w+_T|LGUI_T|LSFT_T)\((?:.*,)?\s*(KC_\w+)\s*\)$', kc)
-    if m:
+    m = re.match(r'\w+\((?:.*,)?\s*(KC_\w+)\s*\)$', kc)
+    if m and (kc.startswith(('LT(', 'MT(')) or '_T(' in kc):
         kc = m.group(1)
-    if kc.startswith(('MO(', 'TG(', 'LT(', 'TT(', 'DF(', 'OSL(', 'FN_MO', 'TL_', 'LAYER', 'TO(')):
-        return 'Fn'
-    return kc if re.match(r'KC_\w+$', kc) else ''
+    if kc.startswith(('MO(', 'TG(', 'LT(', 'TT(', 'DF(', 'OSL(', 'FN_MO', 'TL_', 'TO(')):
+        return -1
+    return USAGE.get(kc, 0)
 
 
 def form(keys, split):
@@ -93,7 +113,7 @@ def _one(kb):
     keys = []
     for k in layouts[chosen]:
         r, c = k['matrix']
-        row = [round(k['x'], 2), round(k['y'], 2), k.get('w', 1), k.get('h', 1), r << 8 | c, lab.get((r, c), '')]
+        row = [round(k['x'], 2), round(k['y'], 2), k.get('w', 1), k.get('h', 1), r << 8 | c, lab.get((r, c), 0)]
         if k.get('r'):
             row += [k['r'], round(k.get('rx', k['x']), 2), round(k.get('ry', k['y']), 2)]
         keys.append(row)

@@ -66,5 +66,10 @@ test('recording becomes steps, including overlaps and unreleased keys', () => {
   const s = KS.fromRecording([[0, 'KeyA', true], [100, 'KeyA', false], [300, 'ShiftLeft', true], [350, 'KeyB', true], [420, 'KeyB', false], [500, 'ShiftLeft', false], [600, 'KeyC', true]], 10);
   assert.deepEqual(s[0], { t: 'press', key: 'KeyA', hold: [90, 110], gap: [180, 220] }); assert.equal(KS.check(S(s)).filter(p => !p.warn).length, 0); balanced(run(KS.encode(S(s)).bytes, 5, 1).ev);
 });
+test('catalogue: every keyboard has a usable drawing', () => {
+  const fs = require('fs'), dir = path.join(__dirname, '../keyboards'), rows = JSON.parse(fs.readFileSync(dir + '/index.json')).rows, D = {}; for (let i = 0; i < 64; i++) { const n = String(i).padStart(2, '0'), o = JSON.parse(fs.readFileSync(`${dir}/${n}.json`)); for (const k in o) { assert.equal(KS.crc16(Buffer.from(k)) % 64, i); D[k] = o[k]; } }
+  let dup = 0; assert(rows.length > 3500); for (const r of rows) { const k = D[r[0]]; assert(k && k.length === r[8], r[0]); assert(k.every(x => x.slice(0, 6).every(Number.isFinite) && x[2] > 0 && x[3] > 0 && (x[4] >> 8) < 256), r[0]); if (new Set(k.map(x => x[4])).size !== k.length) dup++; }
+  console.log(`      ${rows.length} keyboards, ${dup} with two drawn keys on one switch`);
+});
 const g = exe + '_glue'; execFileSync('gcc', ['-O1', '-Wall', '-fsanitize=address,undefined', '-I' + fw, '-I' + path.join(__dirname, 'stubs'), path.join(__dirname, 'glue.c'), path.join(fw, 'engine.c'), '-o', g]); process.stdout.write(execFileSync(g)); n++;
 console.log(`\n${n} tests passed`);

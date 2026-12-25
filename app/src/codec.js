@@ -7,7 +7,7 @@ const KS = (() => {
   for (let i = 1; i <= 10; i++) KEYS.push(['Digit' + i % 10, 0x1D + i, String(i % 10)]);
   KEYS.push(['Enter', 0x28, 'Enter'], ['Escape', 0x29, 'Esc'], ['Backspace', 0x2A, 'Backspace'], ['Tab', 0x2B, 'Tab'], ['Space', 0x2C, 'Space'],
     ['Minus', 0x2D, '-'], ['Equal', 0x2E, '='], ['BracketLeft', 0x2F, '['], ['BracketRight', 0x30, ']'], ['Backslash', 0x31, '\\'],
-    ['Semicolon', 0x33, ';'], ['Quote', 0x34, "'"], ['Backquote', 0x35, '`'], ['Comma', 0x36, ','], ['Period', 0x37, '.'], ['Slash', 0x38, '/'], ['CapsLock', 0x39, 'Caps Lock']);
+    ['IntlHash', 0x32, 'ISO #'], ['Semicolon', 0x33, ';'], ['Quote', 0x34, "'"], ['Backquote', 0x35, '`'], ['Comma', 0x36, ','], ['Period', 0x37, '.'], ['Slash', 0x38, '/'], ['CapsLock', 0x39, 'Caps Lock']);
   for (let i = 1; i <= 12; i++) KEYS.push(['F' + i, 0x39 + i, 'F' + i]);
   KEYS.push(['PrintScreen', 0x46, 'Print Screen'], ['ScrollLock', 0x47, 'Scroll Lock'], ['Pause', 0x48, 'Pause'], ['Insert', 0x49, 'Insert'], ['Home', 0x4A, 'Home'],
     ['PageUp', 0x4B, 'Page Up'], ['Delete', 0x4C, 'Delete'], ['End', 0x4D, 'End'], ['PageDown', 0x4E, 'Page Down'],

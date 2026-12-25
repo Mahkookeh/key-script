@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), copyOf = o => JSON.parse(JSON.stringify(o));
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('keyscript.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('keyscript.' + k, JSON.stringify(v)); } catch { } } };
+const store = { get: readStore, set: writeStore };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const press = (key, hold = [70, 130], gap = [200, 450]) => ({ t: 'press', key, hold, gap });
 const blank = (name, steps = []) => ({ id: uid(), name, steps, minutes: 30, delay: 5, repeat: true, natural: true, prime: false });
@@ -81,7 +81,8 @@ function render() {
   if (!rows.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No steps yet. Add a key press, or use Record to type them.'; rows.push(e); }
   $('steps').replaceChildren(...rows); refresh();
 }
-let probs = [], enc = null, view = 'edit';
+let probs = [], enc = null, view = 'guide', step = 1;
+const cap = () => kb?.buf || KS.BUF, simActive = () => view === 'sim' || view === 'guide' && step === 3;
 function refresh() { // problems, size and preview, without rebuilding the inputs
   probs = KS.check(cur); const hard = probs.filter(p => !p.warn); enc = hard.length ? null : KS.encode(cur);
   document.querySelectorAll('.step').forEach(el => {
@@ -89,12 +90,13 @@ function refresh() { // problems, size and preview, without rebuilding the input
     for (const p of mine) { const m = document.createElement('div'); m.className = 'prob' + (p.warn ? ' w' : ''); m.textContent = p.msg; el.append(m); }
   });
   const g = probs.filter(p => p.i < 0).map(p => p.msg); if (hard.some(p => p.i >= 0)) g.push('Fix the steps marked in red.');
-  if (enc?.tooBig) g.push(enc.bytes.length > KS.BUF ? `Too long for the keyboard by ${enc.bytes.length - KS.BUF} bytes.` : `Uses ${enc.ranges} different delay ranges; the keyboard holds ${KS.MAX_TIMES}.`);
+  if (enc) enc.tooBig ||= enc.bytes.length > cap();
+  if (enc?.tooBig) g.push(enc.bytes.length > cap() ? `Too long for the keyboard by ${enc.bytes.length - cap()} bytes. Remove some steps.` : `Uses ${enc.ranges} different delay ranges; the keyboard holds ${KS.MAX_TIMES}.`);
   $('problems').textContent = g.join(' '); $('problems').style.color = 'var(--bad)'; $('problems').hidden = !g.length;
-  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${KS.BUF.toLocaleString()} bytes on the keyboard.` : '';
+  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${cap().toLocaleString()} bytes of space on the keyboard.` : '';
   $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; for (const b of ['dup', 'cut', 'copy', 'rm']) $(b).disabled = !sel.size; $('paste').disabled = !clip.length;
   document.querySelectorAll('.tuner').forEach(t => t.draw()); document.querySelectorAll('.step').forEach(el => { const s = cur.steps[el.dataset.i]; el.querySelector('.tune')?.classList.toggle('on', !!(s.holdLean || s.gapLean || s.lean)); });
-  if (view === 'edit') preview(); else sim.reset(); controls();
+  if (view === 'edit') preview(); else if (simActive()) sim.reset(); controls(); guide.paint();
 }
 function preview() {
   const svg = $('strip'); svg.replaceChildren(); $('est').textContent = ''; if (!enc || enc.tooBig) { svg.setAttribute('height', 0); return; }
@@ -115,25 +117,25 @@ function preview() {
 const REASON = ['', 'Finished the script.', 'Time’s up.', 'Stopped with the stop key.', 'Stopped from this app.', 'Stopped because the PC slept or disconnected.', 'Stopped: too many keys held at once.'];
 const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 let msgT; function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; $('msg').hidden = false; clearTimeout(msgT); msgT = setTimeout(() => $('msg').hidden = true, bad ? 8000 : 4000); }
-const posName = p => KEYPOS[p] || `row ${(p >> 5) + 1}, column ${(p & 31) + 1}`;
 let heldNow = new Set();
 function controls() {
   const run = active(); $('conn').textContent = kb ? `Connected to ${kb.name}` : 'No keyboard connected'; $('conn').className = kb ? 'on' : '';
   $('connect').textContent = kb && !kb.link.demo ? 'Disconnect' : 'Connect keyboard'; $('demo').textContent = kb?.link.demo ? 'Leave the demo' : 'Try the demo';
   const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
   $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
-  $('info').textContent = !kb ? 'No keyboard needed to test: open the Simulate tab, or try the demo.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
-    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : kb.link.demo ? 'Demo mode: nothing is really typed.' : 'Press Start when you’re ready.';
-  $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
+  $('info').textContent = !kb ? 'Nothing is connected. Use Simulate to test without a keyboard.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
+    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : 'Press Start when you’re ready.';
+  $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig || st.stopPos == null; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
   $('kStop').textContent = posName(st ? st.stopPos : keys.stop); $('kStart').textContent = posName(st ? st.startPos : keys.start);
-  $('keyNote').textContent = PLAY ? 'Changes the stop key in this simulator.' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
-  $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen.`;
+  $('keyNote').textContent = kb || board.generic || PLAY ? '' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
+  $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : (st ? st.stopPos : keys.stop) == null ? 'You haven’t chosen a stop key yet.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen.`;
   for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = run || !!kb && !st; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
+  guide.tick();
 }
 async function attach(link) {
   await detach(); const k = new Keyboard(link);
-  try { await k.open(); kb = k; st = await k.status(); await syncKeys(k); poll(k); }
-  catch (e) { await k.close(); kb = null; if (e.message === 'NOADDON') $('noAdd').showModal(); else say(/open/i.test(e.message) ? 'Couldn’t open the keyboard. Close VIA or any other tab using it, then try again.' : e.message, true); }
+  try { await k.open(); kb = k; st = await k.status(); if (!link.demo) await matchBoard(k, link.dev); await syncKeys(k); poll(k); refresh(); }
+  catch (e) { await k.close(); kb = null; if (e.message === 'NOADDON') { $('noAddGo').onclick = () => { $('noAdd').close(); show('guide', 4); }; $('noAdd').showModal(); } else say(/open/i.test(e.message) ? 'Couldn’t open the keyboard. Close VIA or any other tab using it, then try again.' : e.message, true); }
   controls();
 }
 async function detach() { if (!kb) return; const k = kb; if (active()) await k.stop().catch(() => {}); kb = null; st = null; learning = 0; heldNow.clear(); await k.close(); controls(); }
@@ -147,12 +149,17 @@ async function poll(k) {
     await new Promise(r => setTimeout(r, learning || active() ? 150 : 500));
   }
 }
-function keepKeys(stop, start, pending) { keys = { stop, start, pending }; store.set('keys', keys); sim.setStop(); }
+function keepKeys(stop, start, pending) { keys = { stop, start, pending, chosen: true }; store.set('keys3', { ...store.get('keys3', {}), [board.id]: keys }); sim.setStop(); guide.paint(); }
+function setBoard(b) { useBoard(b); sim.redraw(); drawPicker(); controls(); guide.paint(); }
+// The add-on says which keyboard it was built for, so the drawing always matches.
+async function matchBoard(k, dev) {
+  try { const all = (await catalog.load()).filter(r => KS.crc16(new TextEncoder().encode(r[0])) === k.target), row = all.find(r => r[3] === dev.vendorId && r[4] === dev.productId) || (all.length === 1 ? all[0] : null); if (row && row[0] !== board.id) { setBoard(await catalog.board(row[0])); } } catch { }
+}
 // On connecting: send keys chosen earlier, otherwise show the ones already on the keyboard.
 async function syncKeys(k) {
-  if (k.link.demo || keys.pending) try { await k.setKeys(keys.stop, keys.start); st = await k.status(); if (!k.link.demo) { keepKeys(keys.stop, keys.start, false); say(`Stop key set to ${posName(keys.stop)}, start key to ${posName(keys.start)}.`); } return; }
-    catch (e) { say(e.message === 'OLDKEYS' ? 'This keyboard has older firmware, so your chosen keys weren’t sent. Click Change to set them now.' : 'Your chosen keys weren’t sent. ' + e.message, true); }
-  if (BOARD.some(b => b[5] === st.stopPos) && BOARD.some(b => b[5] === st.startPos)) keepKeys(st.stopPos, st.startPos, false);
+  if ((k.link.demo || keys.pending) && keys.stop != null) try { await k.setKeys(keys.stop, keys.start); st = await k.status(); if (!k.link.demo) { keepKeys(keys.stop, keys.start, false); say(`Stop key set to ${posName(keys.stop)}, start key: ${posName(keys.start)}.`); } return; }
+    catch (e) { say('Your chosen keys weren’t sent. ' + e.message, true); }
+  if (st.stopPos != null) keepKeys(st.stopPos, st.startPos, false);
 }
 // Without a keyboard connected, choose from a drawing (or by pressing the key).
 let choosing = 0;
@@ -160,10 +167,10 @@ function chooseKey(role) { choosing = role; $('keyQ').textContent = `Choose the 
 async function chosen(pos) {
   if (pos == null) return $('keyErr').textContent = 'That key can’t be recognized by pressing it. Click it above instead.';
   if (pos === (choosing === 1 ? keys.start : keys.stop)) return $('keyErr').textContent = `That’s already the ${choosing === 1 ? 'start' : 'stop'} key. Pick a different one.`;
-  keepKeys(choosing === 1 ? pos : keys.stop, choosing === 2 ? pos : keys.start, !PLAY); choosing = 0; $('keyDlg').close();
+  keepKeys(choosing === 1 ? pos : keys.stop, choosing === 2 ? pos : keys.start, !board.generic); choosing = 0; $('keyDlg').close();
   if (kb?.link.demo) { await kb.setKeys(keys.stop, keys.start).catch(() => {}); if (kb) st = await kb.status(); } controls();
 }
-sim.drawBoard($('keyBoard'), chosen); $('keyNo').onclick = () => { choosing = 0; $('keyDlg').close(); }; $('keyDlg').addEventListener('cancel', e => e.preventDefault());
+function drawPicker() { for (const c of drawBoard($('keyBoard'), board.keys, chosen)) if (!c.cap && c.usage !== 0x2C) svgEl('title', {}, c.el, posName(c.pos)); } drawPicker(); $('keyNo').onclick = () => { choosing = 0; $('keyDlg').close(); }; $('keyDlg').addEventListener('cancel', e => e.preventDefault());
 addEventListener('keydown', e => { if (!choosing) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) chosen(codePos(e.code)); }, true);
 // Windows only reports Print Screen when it's let go.
 addEventListener('keyup', e => { if (choosing && e.code === 'PrintScreen') chosen(codePos(e.code)); }, true);
@@ -212,7 +219,7 @@ $('steps').addEventListener('dragover', e => { if (!drag) return; e.preventDefau
 $('steps').addEventListener('drop', e => { if (!drag) return; e.preventDefault(); const el = e.target.closest('.step'), to = el ? +el.dataset.i : cur.steps.length, x = new Set(drag); if (!x.has(to)) change(() => { const mv = drag.map(i => cur.steps[i]), at = to - drag.filter(i => i < to).length; cur.steps = cur.steps.filter((_, i) => !x.has(i)); insert(mv, at); }); else render(); });
 $('steps').addEventListener('dragend', () => { drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,select,dialog')) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), go = id => { e.preventDefault(); if (!$(id).disabled) $(id).click(); };
+  if (view !== 'edit' || e.target.closest('input,select,dialog')) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), go = id => { e.preventDefault(); if (!$(id).disabled) $(id).click(); };
   if (c && k === 'z') go(e.shiftKey ? 'redo' : 'undo'); else if (c && k === 'y') go('redo'); else if (c && k === 'c' && sel.size) go('copy'); else if (c && k === 'x' && sel.size) go('cut'); else if (c && k === 'v') go('paste'); else if (c && k === 'd') go('dup');
   else if (c && k === 'a') { e.preventDefault(); sel = new Set(cur.steps.keys()); render(); } else if (k === 'delete') go('rm');
 });
@@ -234,5 +241,4 @@ function importText(text) {
     if (!got.length) throw 0; scripts.push(...got); open(got[0]); $('impDlg').close(); say(`Imported ${got.length} script${got.length > 1 ? 's' : ''}.`);
   } catch { $('impDlg').close(); say('That isn’t a Key Script file.', true); }
 }
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => view === 'edit' ? preview() : sim.drawHolds(), 100); });
-show(PLAY ? 'sim' : 'edit'); render();
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => view === 'edit' ? preview() : simActive() && sim.drawHolds(), 100); });
