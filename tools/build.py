@@ -38,7 +38,7 @@ PLANS = [
 def plan_order(err):
     """Choose which plans to try next from the first failure."""
     if re.search(r'too large|not within region|overflowed|will not fit|RAM:', err):
-        return [4, 5, 7, 8, 9]
+        return [4, 5, (4, 4), (5, 4), 7, 8, 9]  # (plan, 4) = don't save the script, rather than lose VIA or the lights
     if 'layers exceeds maximum' in err:
         return [10, 11, 6]
     if 'multiple definition' in err:
@@ -85,8 +85,10 @@ def build(qmk, kb, out, jobs):
         saves = [save_room(info, mcu)] + [n for n in (128, 48, 4) if n < save_room(info, mcu)]
         while queue:
             plan = queue.pop(0)
-            opts, note = PLANS[plan]
             save = saves[0]
+            if isinstance(plan, tuple):
+                plan, save = plan
+            opts, note = PLANS[plan]
             o = {'VIA_ENABLE': 'yes', 'CONSOLE_ENABLE': 'no', 'COMMAND_ENABLE': 'no', 'KS_SAVE': save, **({'LTO_ENABLE': 'yes'} if avr else {}), **opts}
             for f in qmk.glob(f'{safe}_keyscript.*'):
                 f.unlink()
@@ -109,7 +111,7 @@ def build(qmk, kb, out, jobs):
                     for f in files:
                         f.unlink()
                     return {'file': kb + files[0].suffix, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data), 'buf': int(opts.get('KS_BUF', 1024)), 'save': max(0, save - 10), 'via': o['VIA_ENABLE'] == 'yes', **({'note': note} if note else {})}
-            if len(saves) > 1 and ('EEPROM' in err or 'Dynamic keymaps are configured' in err):
+            if save != 4 and len(saves) > 1 and ('EEPROM' in err or 'Dynamic keymaps are configured' in err):
                 saves.pop(0)  # keep the layers, save less
                 queue.insert(0, plan)
                 continue
