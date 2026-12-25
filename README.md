@@ -15,12 +15,13 @@ The guide on that page takes you through everything. You don't need to know anyt
 
 ## Will it work with my keyboard?
 
-It works with keyboards that run [QMK](https://qmk.fm), a free keyboard program. There are about 3,700 models in the list.
+It works with keyboards that run [QMK](https://qmk.fm), a free keyboard program. About 3,500 models can be installed.
 
 - Ordinary keyboards from Logitech, Razer, Corsair and similar brands don't run QMK, so it can't be installed on them.
 - Some keyboards run a private version of QMK made by the manufacturer. Those may not be in the list, or may lose features
   such as wireless when you install this.
-- A few older keyboards don't have enough memory. The guide tells you before you download anything.
+- About 220 of the 3,766 models in QMK's list can't be built, mostly because they don't have enough memory. The guide tells
+  you before you download anything.
 
 The files are built automatically and most haven't been tried on a real keyboard. Choose your exact model, and do the
 one-minute stop test in step 5 before any long run.
