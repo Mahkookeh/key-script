@@ -51,7 +51,7 @@ To go back, install the saved file the same way, then load your layout. Without 
 ## Saving
 
 Scripts save by themselves in your browser. Use **Export** on the Edit page for a backup, and **Import** to load one.
-`altgr-hold.json` is an example. The keyboard keeps the last script you sent until it loses power.
+`altgr-hold.json` is an example. The keyboard keeps the last script you sent, even unplugged and on other computers, if it fits in permanent memory (52 bytes on a Promise 87, two to four different key presses; up to 498 on larger chips). A longer one lasts until the keyboard loses power. It never starts by itself: only the start key runs it.
 
 ## How random times are picked
 

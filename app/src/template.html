@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key Script</title><!--META-->
 <link rel="icon" href="data:,"><style>/*STYLE*/</style></head><body class="/*MODE*/">
 <div class="app">
-<header><h1>Key Script</h1><nav class="tabs" aria-label="View"><button id="tabGuide">Guide</button><button id="tabEdit">Edit</button><button id="tabSim">Simulate</button></nav><span id="playNote">Preview only: nothing here types on your computer.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
+<header><h1>Key Script</h1><nav class="tabs" aria-label="View"><button id="tabGuide">Guide</button><button id="tabEdit">Edit</button><button id="tabSim">Simulate</button><button id="tabTest">Test keys</button></nav><span id="playNote">Preview only: nothing here types on your computer.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
 <aside class="left"><div class="row between"><h2>Scripts</h2><button id="new">New</button></div><div id="scripts"></div>
 <div class="row"><button id="import">Import</button><button id="export">Export</button><button id="copyAll">Copy</button><button id="del">Delete</button></div><input type="file" id="file" accept=".json" hidden></aside>
 <main>
@@ -11,6 +11,15 @@
 <div id="editView"><div class="bar"><button data-add="press">+ Key press</button><button data-add="wait">+ Wait</button><button data-add="down">+ Hold down</button><button data-add="up">+ Release</button><button data-add="loop">+ Loop</button><button data-add="chance">+ Chance</button><span class="sep"></span><button id="dup">Duplicate</button><button id="cut">Cut</button><button id="copy">Copy</button><button id="paste">Paste</button><button id="rm">Remove</button></div>
 <div id="steps"></div>
 <section class="prev"><div class="row between"><h2 id="prevT"></h2><span class="row"><span id="est" class="muted"></span><button id="reroll">Show another</button></span></div><svg id="strip" role="img" aria-label="Example key timing"></svg></section></div>
+<div id="testView" hidden>
+<div class="dev"><h2>Did the flash work?</h2><ol id="checks"></ol><div id="checkDone" class="note good" hidden><b>Everything works.</b> Your keyboard is ready.</div>
+<div class="row"><button id="runMine"></button><span class="muted">Runs your own script so you can watch its keys go down and up here.</span></div></div>
+<div class="row between"><h2>Press any key</h2><span class="row"><span id="testCount" class="muted"></span><button id="testReset">Reset</button></span></div>
+<svg id="testBoard" role="img" aria-label="Keyboard showing keys received by this computer"></svg>
+<div class="legend muted"><span><i class="lon"></i>Down now</span><span><i class="lgr"></i>Works</span><span class="dev"><i class="lsk"></i>Stop and start keys, which light up only through the checks above</span><span id="testHeld" role="status"></span></div>
+<div id="testNote" class="note warn" role="status" hidden></div>
+<div class="live"><div><h2>Keys received, newest at the top</h2><ol id="testLog"></ol></div><div class="grp"><h2>Key sounds</h2><label><input type="checkbox" id="sndOn"> Play a note for each key</label><label>Volume <input type="range" id="sndVol" min="0" max="100"></label><div class="muted">This lights up only for presses that really reach your computer, from any keyboard plugged in. Fn keys never show, because they stay inside the keyboard.</div></div></div>
+</div>
 <div id="simView" hidden>
 <p id="simBad" class="empty" hidden>Fix the problems in this script first, then come back to simulate it.</p>
 <div id="simBody">
@@ -40,7 +49,7 @@
 <label><input type="checkbox" id="repeat"> Repeat until time runs out</label>
 <label><input type="checkbox" id="natural"> Favor the middle, unless a step is tuned</label>
 <label><input type="checkbox" id="prime"> Use prime-number delays</label></div>
-<div class="grp"><h2>Stop and start keys</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key works once a script has been sent to the keyboard, until you unplug it.</div></div>
+<div class="grp"><h2>Stop and start keys</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key runs the last script you sent. It keeps working after you unplug the keyboard, unless the script is too long to save.</div></div>
 <div id="problems" class="muted"></div><div class="muted" id="size"></div>
 <div class="grp"><h2>Your keyboard</h2><div class="row between"><span id="boardName"></span><button id="boardChange">Change</button></div></div>
 </div></aside></div>

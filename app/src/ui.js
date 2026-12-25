@@ -93,10 +93,10 @@ function refresh() { // problems, size and preview, without rebuilding the input
   if (enc) enc.tooBig ||= enc.bytes.length > cap();
   if (enc?.tooBig) g.push(enc.bytes.length > cap() ? `Too long for the keyboard by ${enc.bytes.length - cap()} bytes. Remove some steps.` : `Uses ${enc.ranges} different delay ranges; the keyboard holds ${KS.MAX_TIMES}.`);
   $('problems').textContent = g.join(' '); $('problems').style.color = 'var(--bad)'; $('problems').hidden = !g.length;
-  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${cap().toLocaleString()} bytes of space on the keyboard.` : '';
+  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${cap().toLocaleString()} bytes of space on the keyboard.` + (!kb || kb.link.demo ? '' : !kb.room ? ' This version of Key Script forgets it when unplugged.' : enc.bytes.length <= kb.room ? ' Short enough to stay saved after unplugging.' : ` Too long to stay saved after unplugging (the limit for that is ${kb.room}).`) : '';
   $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; for (const b of ['dup', 'cut', 'copy', 'rm']) $(b).disabled = !sel.size; $('paste').disabled = !clip.length;
   document.querySelectorAll('.tuner').forEach(t => t.draw()); document.querySelectorAll('.step').forEach(el => { const s = cur.steps[el.dataset.i]; el.querySelector('.tune')?.classList.toggle('on', !!(s.holdLean || s.gapLean || s.lean)); });
-  if (view === 'edit') preview(); else if (simActive()) sim.reset(); controls(); guide.paint();
+  if (view === 'edit') preview(); else if (simActive()) sim.reset(); controls(); tester.checks(); guide.paint();
 }
 function preview() {
   const svg = $('strip'); svg.replaceChildren(); $('est').textContent = ''; if (!enc || enc.tooBig) { svg.setAttribute('height', 0); return; }
@@ -124,13 +124,13 @@ function controls() {
   const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
   $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
   $('info').textContent = !kb ? 'Nothing is connected. Use Simulate to test without a keyboard.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
-    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet (unplugging it erases the script). Click Start here to send it. After that, ${posName(st.startPos)} starts it too.` : `Click Start here, or press ${posName(st.startPos)} on the keyboard. The keyboard runs the last script you sent from this page.`;
+    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet${kb.room ? '' : ' (unplugging it erases the script)'}. Click Start here to send it. After that, ${posName(st.startPos)} starts it too.` : `Click Start here, or press ${posName(st.startPos)} on the keyboard. The keyboard runs the last script you sent from this page.` + (st.saved ? ' It’s saved on the keyboard, so it works on any computer.' : '');
   $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig || st.stopPos == null; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
   $('kStop').textContent = posName(st ? st.stopPos : keys.stop); $('kStart').textContent = posName(st ? st.startPos : keys.start);
   $('keyNote').textContent = kb || board.generic || PLAY ? '' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
   $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : (st ? st.stopPos : keys.stop) == null ? 'You haven’t chosen a stop key yet.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen. It won’t light up on a keyboard checker, because it only stops scripts now.`;
   for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = run || !!kb && !st; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
-  guide.tick();
+  guide.tick(); tester.tick();
 }
 async function attach(link) {
   await detach(); const k = new Keyboard(link);
@@ -149,8 +149,8 @@ async function poll(k) {
     await new Promise(r => setTimeout(r, learning || active() ? 150 : 500));
   }
 }
-function keepKeys(stop, start, pending) { keys = { stop, start, pending, chosen: true }; store.set('keys3', { ...store.get('keys3', {}), [board.id]: keys }); sim.setStop(); guide.paint(); }
-function setBoard(b) { useBoard(b); sim.redraw(); drawPicker(); controls(); guide.paint(); }
+function keepKeys(stop, start, pending) { keys = { stop, start, pending, chosen: true }; store.set('keys3', { ...store.get('keys3', {}), [board.id]: keys }); sim.setStop(); tester.paint(); tester.checks(); guide.paint(); }
+function setBoard(b) { useBoard(b); sim.redraw(); tester.redraw(); drawPicker(); controls(); guide.paint(); }
 // The add-on says which keyboard it was built for, so the drawing always matches.
 async function matchBoard(k, dev) {
   try { const all = (await catalog.load()).filter(r => KS.crc16(new TextEncoder().encode(r[0])) === k.target), row = all.find(r => r[3] === dev.vendorId && r[4] === dev.productId) || (all.length === 1 ? all[0] : null); if (row && row[0] !== board.id) { setBoard(await catalog.board(row[0])); } } catch { }

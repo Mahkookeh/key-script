@@ -69,10 +69,14 @@ kbd{background:var(--panel2);border:1px solid #3b3b47;border-bottom-width:2px;bo
 #msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#24242c;border:1px solid #44444f;border-radius:8px;padding:10px 16px;max-width:560px;box-shadow:0 6px 24px #000a}#msg.bad{border-color:var(--bad)}
 dialog{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;padding:20px;max-width:460px;width:92vw}dialog::backdrop{background:#000a}dialog h2{font-size:17px;margin-bottom:8px}dialog p{margin:0 0 14px}
 #recLog{min-height:58px;max-height:130px;overflow:auto;background:var(--field);border-radius:6px;padding:9px;margin-bottom:14px;font-size:13px}
-@media(max-width:1020px){.guide .app{display:block}#rail button{font-size:12px}#guideView{padding:18px 16px 50px}.app{grid-template:auto auto auto auto/1fr;height:auto}main{order:0}.left,.right{border:0;border-bottom:1px solid var(--line)}#scripts{flex-direction:row;flex-wrap:wrap}.right{order:-1}header{order:-2;flex-wrap:wrap}#steps{overflow:visible}.play .left{order:-1}.play .right{order:3}.play .tabs button,.play .simbar button{min-height:42px}#simView,#editView{overflow:visible}}
+#testView{flex:1;overflow:auto;padding:16px 16px 28px}#testView,#testView>.dev{display:flex;flex-direction:column;gap:14px}#testView>*{width:100%;max-width:980px;margin-inline:auto;flex:none}.testing .head{display:none}#testView h2{font-size:15px}
+#checks{list-style:none;margin:0;padding:0}#checks li{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);min-height:62px}#checks li::before{content:"";width:20px;height:20px;border-radius:50%;border:2px solid #555562;flex:none}#checks .yes::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#04210f;font-weight:700;display:grid;place-items:center;font-size:14px}#checks div{flex:1}#checks b,#checks span{display:block}#checks span{color:var(--muted)}#testView .note{margin-bottom:0}
+#testBoard{display:block;background:#17171c;border-radius:12px;max-height:380px}#testBoard rect{fill:#26262e;stroke:#3a3a45}#testBoard text{fill:#c9c9d2;font-family:"Segoe UI",system-ui,sans-serif;text-anchor:middle}#testBoard .sk rect{stroke:#ee5566;stroke-width:3}#testBoard .ak rect{stroke:#ffb020;stroke-width:3}#testBoard .ok rect{fill:#1c7a45}#testBoard .ok text{fill:#fff}#testBoard .dn rect{fill:var(--accent);stroke:#8fdcff}#testBoard .dn text{fill:#001521;font-weight:700}
+.lgr{background:#1c7a45}.legend .lsk{background:none;border:2px solid #ee5566}#testHeld{margin-left:auto;color:var(--text)}#testLog{list-style:none;margin:8px 0 0;padding:10px 14px;height:200px;overflow:auto;background:var(--field);border-radius:8px}#testLog li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+@media(max-width:1020px){.guide .app{display:block}#rail button{font-size:12px}#guideView{padding:18px 16px 50px}.app{grid-template:auto auto auto auto/1fr;height:auto}main{order:0}.left,.right{border:0;border-bottom:1px solid var(--line)}#scripts{flex-direction:row;flex-wrap:wrap}.right{order:-1}header{order:-2;flex-wrap:wrap}#steps{overflow:visible}.play .left{order:-1}.play .right{order:3}.play .tabs button,.play .simbar button{min-height:42px}#simView,#editView,#testView{overflow:visible}}
 </style></head><body class="play">
 <div class="app">
-<header><h1>Key Script</h1><nav class="tabs" aria-label="View"><button id="tabGuide">Guide</button><button id="tabEdit">Edit</button><button id="tabSim">Simulate</button></nav><span id="playNote">Preview only: nothing here types on your computer.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
+<header><h1>Key Script</h1><nav class="tabs" aria-label="View"><button id="tabGuide">Guide</button><button id="tabEdit">Edit</button><button id="tabSim">Simulate</button><button id="tabTest">Test keys</button></nav><span id="playNote">Preview only: nothing here types on your computer.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
 <aside class="left"><div class="row between"><h2>Scripts</h2><button id="new">New</button></div><div id="scripts"></div>
 <div class="row"><button id="import">Import</button><button id="export">Export</button><button id="copyAll">Copy</button><button id="del">Delete</button></div><input type="file" id="file" accept=".json" hidden></aside>
 <main>
@@ -81,6 +85,15 @@ dialog{background:var(--panel);color:inherit;border:1px solid var(--line);border
 <div id="editView"><div class="bar"><button data-add="press">+ Key press</button><button data-add="wait">+ Wait</button><button data-add="down">+ Hold down</button><button data-add="up">+ Release</button><button data-add="loop">+ Loop</button><button data-add="chance">+ Chance</button><span class="sep"></span><button id="dup">Duplicate</button><button id="cut">Cut</button><button id="copy">Copy</button><button id="paste">Paste</button><button id="rm">Remove</button></div>
 <div id="steps"></div>
 <section class="prev"><div class="row between"><h2 id="prevT"></h2><span class="row"><span id="est" class="muted"></span><button id="reroll">Show another</button></span></div><svg id="strip" role="img" aria-label="Example key timing"></svg></section></div>
+<div id="testView" hidden>
+<div class="dev"><h2>Did the flash work?</h2><ol id="checks"></ol><div id="checkDone" class="note good" hidden><b>Everything works.</b> Your keyboard is ready.</div>
+<div class="row"><button id="runMine"></button><span class="muted">Runs your own script so you can watch its keys go down and up here.</span></div></div>
+<div class="row between"><h2>Press any key</h2><span class="row"><span id="testCount" class="muted"></span><button id="testReset">Reset</button></span></div>
+<svg id="testBoard" role="img" aria-label="Keyboard showing keys received by this computer"></svg>
+<div class="legend muted"><span><i class="lon"></i>Down now</span><span><i class="lgr"></i>Works</span><span class="dev"><i class="lsk"></i>Stop and start keys, which light up only through the checks above</span><span id="testHeld" role="status"></span></div>
+<div id="testNote" class="note warn" role="status" hidden></div>
+<div class="live"><div><h2>Keys received, newest at the top</h2><ol id="testLog"></ol></div><div class="grp"><h2>Key sounds</h2><label><input type="checkbox" id="sndOn"> Play a note for each key</label><label>Volume <input type="range" id="sndVol" min="0" max="100"></label><div class="muted">This lights up only for presses that really reach your computer, from any keyboard plugged in. Fn keys never show, because they stay inside the keyboard.</div></div></div>
+</div>
 <div id="simView" hidden>
 <p id="simBad" class="empty" hidden>Fix the problems in this script first, then come back to simulate it.</p>
 <div id="simBody">
@@ -110,7 +123,7 @@ dialog{background:var(--panel);color:inherit;border:1px solid var(--line);border
 <label><input type="checkbox" id="repeat"> Repeat until time runs out</label>
 <label><input type="checkbox" id="natural"> Favor the middle, unless a step is tuned</label>
 <label><input type="checkbox" id="prime"> Use prime-number delays</label></div>
-<div class="grp"><h2>Stop and start keys</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key works once a script has been sent to the keyboard, until you unplug it.</div></div>
+<div class="grp"><h2>Stop and start keys</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key runs the last script you sent. It keeps working after you unplug the keyboard, unless the script is too long to save.</div></div>
 <div id="problems" class="muted"></div><div class="muted" id="size"></div>
 <div class="grp"><h2>Your keyboard</h2><div class="row between"><span id="boardName"></span><button id="boardChange">Change</button></div></div>
 </div></aside></div>
@@ -378,7 +391,7 @@ const catalog = {
 };
 
 // Talks to the keyboard. HidLink = real keyboard, DemoLink = a pretend one that answers the same commands.
-const CH = 0x4B, SET = 7, GET = 8, V = { WRITE: 1, COMMIT: 2, START: 3, STOP: 4, LEARN: 5, KEYS: 6, INFO: 16, STATUS: 17, READ: 18 };
+const CH = 0x4B, SET = 7, GET = 8, V = { WRITE: 1, COMMIT: 2, START: 3, STOP: 4, LEARN: 5, KEYS: 6, LOAD: 7, INFO: 16, STATUS: 17, READ: 18 };
 const ERR = ['', 'The keyboard is already running a script.', 'The script doesn’t fit on the keyboard.', 'The script was damaged on the way to the keyboard. Try again.', 'The keyboard rejected the script.', 'There’s no script on the keyboard.', 'Choose a stop key first. The keyboard won’t start without one.'];
 const b16 = n => [n >> 8 & 255, n & 255], b32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255];
 
@@ -395,7 +408,7 @@ class HidLink {
 }
 
 class DemoLink {
-  constructor(onKey) { this.name = 'Demo keyboard'; this.demo = true; this.eng = new KS.Engine((k, d) => onKey(k, d)); this.stop = keys.stop ?? 0xFFFF; this.start = keys.start ?? 0xFFFF; this.learn = 0; this.len = this.crc = 0; }
+  constructor(onKey) { this.name = 'Demo keyboard'; this.demo = true; this.eng = new KS.Engine((k, d) => onKey(k, d)); this.stop = keys.stop ?? 0xFFFF; this.start = keys.start ?? 0xFFFF; this.learn = 0; this.room = 502; this.len = this.crc = 0; }
   async open(onReport) { this.reply = onReport; this.timer = setInterval(() => this.run(), 4); }
   run() { const now = Math.floor(performance.now()); for (let t = this.at || now; t <= now;) { const n = this.eng.tick(t); this.at = n; if (n > now) break; t = n; } this.at = now; }
   pressStop() { this.eng.stop(3); }
@@ -404,13 +417,14 @@ class DemoLink {
     const r = Uint8Array.from(inp), d = r.subarray(3), e = this.eng, u16 = i => d[i] << 8 | d[i + 1], u32 = i => (u16(i) << 16 | u16(i + 2)) >>> 0;
     const busy = e.state >= 2, now = Math.floor(performance.now());
     if (r[0] === SET && r[2] === V.WRITE) { if (busy) d[0] = 1; else { e.state = 0; e.buf.set(d.slice(3, 3 + d[2]), u16(0)); d[0] = 0; } }
-    else if (r[0] === SET && r[2] === V.COMMIT) { const n = u16(0), b = e.buf.slice(0, n); if (KS.crc16(b) !== u16(2)) d[0] = 3; else { this.len = n; this.crc = u16(2); e.load(b, u32(4) * 1000); d[0] = 0; } }
+    else if (r[0] === SET && r[2] === V.COMMIT) { const n = u16(0), b = e.buf.slice(0, n); if (KS.crc16(b) !== u16(2)) d[0] = 3; else { this.len = n; this.crc = u16(2); e.load(b, u32(4) * 1000); d[0] = 0; this.saved = 0; if (!d[12] && this.room) { this.kept = n <= this.room && [b, n, u16(2), u32(4)]; this.saved = +!!this.kept; } } }
     else if (r[0] === SET && r[2] === V.START) { if (busy) d[0] = 1; else if (!e.state) d[0] = 5; else if (this.stop === 0xFFFF) d[0] = 6; else { this.at = now; e.start(now, u16(0), u32(2)); d[0] = 0; } }
     else if (r[0] === SET && r[2] === V.STOP) { e.stop(4); d[0] = 0; }
     else if (r[0] === SET && r[2] === V.LEARN) { d[0] = 0; }
     else if (r[0] === SET && r[2] === V.KEYS) { this.stop = u16(0); this.start = u16(2); d[0] = 0; }
-    else if (r[2] === V.INFO) d.set([3, ...b16(KS.BUF), ...b16(KS.crc16(new TextEncoder().encode(this.target ?? board.id))), 6, 17]);
-    else if (r[2] === V.STATUS) d.set([e.state, e.reason, ...b32(e.elapsed), ...b32(e.presses), ...b32(e.limit), ...b16(this.len), ...b16(this.crc), ...b16(this.stop), ...b16(this.start), 0]);
+    else if (r[0] === SET && r[2] === V.LOAD) { if (busy) d[0] = 1; else if (!this.kept) d[0] = 5; else { [, this.len, this.crc] = this.kept; e.load(this.kept[0], this.kept[3] * 1000); this.saved = 1; d[0] = 0; } }
+    else if (r[2] === V.INFO) d.set([3, ...b16(KS.BUF), ...b16(KS.crc16(new TextEncoder().encode(this.target ?? board.id))), 6, 17, ...b16(this.room)]);
+    else if (r[2] === V.STATUS) d.set([e.state, e.reason, ...b32(e.elapsed), ...b32(e.presses), ...b32(e.limit), ...b16(this.len), ...b16(this.crc), ...b16(this.stop), ...b16(this.start), 0, this.saved || 0]);
     else if (r[2] === V.READ) d.set(e.buf.slice(u16(0), u16(0) + d[2]), 3);
     setTimeout(() => this.reply(r), 1);
   }
@@ -423,27 +437,28 @@ class Keyboard {
     const r = await this.ask(GET, V.INFO);
     if (r[0] === 0xFF) throw new Error('NOADDON');
     if (r[3] !== 3) throw new Error('This keyboard has an older version of Key Script. Install the new one from the Guide, step 4.');
-    this.buf = r[4] << 8 | r[5]; this.target = r[6] << 8 | r[7];
+    this.buf = r[4] << 8 | r[5]; this.target = r[6] << 8 | r[7]; this.room = r[10] << 8 | r[11]; // room for a script that survives unplugging, 0 = none
   }
   // One request at a time; each waits for its own reply.
-  ask(c, v, data = []) {
+  ask(c, v, data = [], ms = 800) {
     const go = () => new Promise((ok, no) => {
       const out = new Uint8Array(32); out.set([c, CH, v, ...data]);
-      const t = setTimeout(() => { this.wait = null; no(new Error('The keyboard didn’t answer.')); }, 800);
+      const t = setTimeout(() => { this.wait = null; no(new Error('The keyboard didn’t answer.')); }, ms);
       this.wait = { c, v, ok: r => { clearTimeout(t); ok(r); } };
       this.link.send(out).catch(e => { clearTimeout(t); this.wait = null; no(e); });
     });
     const p = this.chain.then(go, go); this.chain = p.catch(() => {}); return p;
   }
-  async set(v, data) { const r = await this.ask(SET, v, data); if (r[0] === 0xFF || r[3]) throw new Error(ERR[r[3]] || 'The keyboard refused that.'); }
-  async upload(bytes, limitS) {
+  async set(v, data, ms) { const r = await this.ask(SET, v, data, ms); if (r[0] === 0xFF || r[3]) throw new Error(ERR[r[3]] || 'The keyboard refused that.'); }
+  async upload(bytes, limitS, test) { // test = don’t save it over the script already kept on the keyboard
     for (let i = 0; i < bytes.length; i += 26) { const p = bytes.slice(i, i + 26); await this.set(V.WRITE, [...b16(i), p.length, ...p]); }
     for (let i = 0; i < bytes.length; i += 26) {
       const n = Math.min(26, bytes.length - i), r = await this.ask(GET, V.READ, [...b16(i), n]);
       for (let j = 0; j < n; j++) if (r[6 + j] !== bytes[i + j]) throw new Error(ERR[3]);
     }
-    await this.set(V.COMMIT, [...b16(bytes.length), ...b16(KS.crc16(bytes)), ...b32(limitS), ...crypto.getRandomValues(new Uint8Array(4))]);
+    await this.set(V.COMMIT, [...b16(bytes.length), ...b16(KS.crc16(bytes)), ...b32(limitS), ...crypto.getRandomValues(new Uint8Array(4)), test ? 1 : 0], 4000);
   }
+  restore() { return this.room ? this.ask(SET, V.LOAD).catch(() => {}) : Promise.resolve(); }
   start(delayMs) { const s = crypto.getRandomValues(new Uint8Array(4)); return this.set(V.START, [...b16(delayMs), ...s]); }
   // Sent at once, without queueing behind other requests.
   stop() { const out = new Uint8Array(32); out.set([SET, CH, V.STOP]); return this.link.send(out); }
@@ -451,7 +466,7 @@ class Keyboard {
   learn(role) { return this.set(V.LEARN, [role]); }
   async status() {
     const r = await this.ask(GET, V.STATUS), d = r.subarray(3), u16 = i => d[i] << 8 | d[i + 1], u32 = i => (u16(i) << 16 | u16(i + 2)) >>> 0;
-    return { state: d[0], reason: d[1], elapsed: u32(2), presses: u32(6), limit: u32(10), len: u16(14), crc: u16(16), stopPos: u16(18) === 0xFFFF ? null : u16(18), startPos: u16(20) === 0xFFFF ? null : u16(20), learn: d[22] };
+    return { state: d[0], reason: d[1], elapsed: u32(2), presses: u32(6), limit: u32(10), len: u16(14), crc: u16(16), stopPos: u16(18) === 0xFFFF ? null : u16(18), startPos: u16(20) === 0xFFFF ? null : u16(20), learn: d[22], saved: d[23] === 1 };
   }
   close() { return this.link.close().catch(() => {}); }
 }
@@ -597,6 +612,91 @@ const sim = (() => {
   return { reset, drawHolds, setStop, redraw() { redraw(); if (run) reset(); }, get ran() { return stopped; }, pause() { playing = false; releaseMine(); } };
 })();
 
+// The Test keys view: lights up every key press that really reaches this computer, and checks the add-on step by step.
+const tester = (() => {
+  const g = id => document.getElementById(id), on = () => view === 'test' && !document.querySelector('dialog[open]');
+  const nice = u => u === 0xE6 ? 'AltGr' : KS.byUsage.get(u)[2], secs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
+  const KEYS = ['KeyA', 'KeyS', 'KeyD', 'KeyF'], USAGES = KEYS.map(c => KS.byCode.get(c)[1]);
+  let caps = [], down = new Map(), tested = new Set(), ctrlAt = -1, last = null, note = '';
+  // was = the keyboard's state at the last look. mine = this page started the run. own = it's the A S D F check.
+  let pass = { typed: 0, stop: false, start: false }, was = 0, mine = false, own = false, starting = false, hits = 0, sig = '';
+  const running = () => active() && !kb?.link.demo;
+
+  // ---------- drawing
+  function redraw() { caps = drawBoard(g('testBoard'), board.keys); down.clear(); tested.clear(); last = null; paint(); }
+  function paint() {
+    const held = new Set([...down.values()].map(d => d.u));
+    for (const c of caps) { const s = c.pos === keys.stop, a = c.pos === keys.start; c.el.classList.toggle('dn', held.has(c.usage)); c.el.classList.toggle('ok', tested.has(c.usage) || s && pass.stop || a && pass.start); c.el.classList.toggle('sk', s); c.el.classList.toggle('ak', a); }
+    const n = caps.filter(c => c.usage && tested.has(c.usage)).length; g('testCount').textContent = `${n} of ${caps.filter(c => c.usage).length} keys seen`;
+    g('testHeld').textContent = held.size ? 'Down right now: ' + [...held].map(nice).join(' + ') : last ? `Last key: ${nice(last.u)}, held ${secs(last.ms)}` : 'No keys pressed yet';
+    g('testNote').textContent = note; g('testNote').hidden = !note;
+  }
+  function row(u, at) { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = nice(u); s.textContent = 'down…'; li.append(b, s); g('testLog').prepend(li); while (g('testLog').children.length > 60) g('testLog').lastChild.remove(); return { u, at, s }; }
+  function release(code, why) { const d = down.get(code); if (!d) return; down.delete(code); const ms = performance.now() - d.at; last = { u: d.u, ms }; d.s.textContent = why || `held ${secs(ms)}`; hush(code); }
+
+  // ---------- sounds: a short note per key, higher to the right and further up
+  let audio, voices = new Map(), snd = readStore('sound', { on: true, vol: 40 });
+  function beep(code, u) {
+    if (!snd.on || !+snd.vol) return; try { audio ||= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { return; }
+    const k = board.keys.find(k => k.u === u), scale = [0, 2, 4, 7, 9], i = k ? Math.max(0, Math.round(k.x * .7 + (5 - Math.min(5, k.y)) * 2)) : 8, t = audio.currentTime, o = audio.createOscillator(), a = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = 196 * 2 ** ((Math.floor(i / 5) * 12 + scale[i % 5]) / 12); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(snd.vol / 100 * .5, t + .008); a.gain.exponentialRampToValueAtTime(.0008, t + .9); o.connect(a).connect(audio.destination); o.start(t); o.stop(t + .95); voices.set(code, a);
+  }
+  function hush(code) { const a = voices.get(code); if (!a) return; voices.delete(code); const t = audio.currentTime; a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(0, t, .04); }
+  g('sndOn').checked = snd.on; g('sndVol').value = snd.vol; g('sndOn').onchange = g('sndVol').oninput = () => { snd = { on: g('sndOn').checked, vol: +g('sndVol').value }; writeStore('sound', snd); };
+
+  // ---------- what the computer receives
+  const inBox = e => e.target.closest?.('textarea,select,input:not([type=range]):not([type=checkbox])');
+  addEventListener('keydown', e => {
+    if (!on() || inBox(e) && !running()) return; const ctl = e.target.closest?.('button,input'), k = KS.byCode.get(e.code);
+    if (!(e.code === 'Tab' && !running()) && !(ctl && !running() && ['Enter', 'Space'].includes(e.code)) && !(e.ctrlKey && !e.getModifierState('AltGraph') && !/^Control/.test(e.code))) e.preventDefault();
+    if (e.repeat || !k || down.has(e.code)) return;
+    // Windows sends a made-up Left Ctrl just before AltGr on layouts such as Spanish.
+    if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && down.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { down.get('ControlLeft').s.parentNode.remove(); down.delete('ControlLeft'); hush('ControlLeft'); if (!ctrlSeen) tested.delete(0xE0); }
+    if (e.code !== 'ControlLeft') ctrlSeen = tested.has(0xE0);
+    down.set(e.code, row(k[1], performance.now())); tested.add(k[1]); beep(e.code, k[1]); if (own && running() && KEYS.includes(e.code) && ++hits >= 4) pass.typed = 1;
+    const p = codePos(e.code); note = '';
+    if (p != null && p === keys.stop) note = `Your computer received ${posName(p)}. With Key Script installed it never should, because the keyboard keeps its stop key to itself. Either you pressed it on another keyboard, or this one doesn’t have Key Script or uses a different stop key.`;
+    else if (p != null && p === keys.start) note = `Your computer received ${posName(p)}, so it acted as a normal key and didn’t start anything. That means there’s no script on the keyboard right now. Send one with a Run button above. ${kb?.room ? '' : 'Unplugging the keyboard erases the script.'}`;
+    paint(); checks();
+  }, true);
+  let ctrlSeen = false;
+  addEventListener('keyup', e => { if (view !== 'test') return; if (e.code === 'PrintScreen' && on() && !down.has(e.code)) { down.set(e.code, row(0x46, performance.now())); tested.add(0x46); beep(e.code, 0x46); } release(e.code); paint(); }, true);
+  addEventListener('blur', () => { if (view !== 'test') return; for (const c of [...down.keys()]) release(c, 'lost sight of it'); if (own && running()) { halt(); note = 'The check stopped because you left this page.'; } paint(); });
+  g('testReset').onclick = () => { tested.clear(); last = null; note = ''; pass = { typed: 0, stop: false, start: false }; hits = 0; g('testLog').replaceChildren(); paint(); checks(); };
+  g('testView').addEventListener('click', e => { if (e.detail > 0) e.target.closest('button,input[type=checkbox]')?.blur(); });
+
+  // ---------- the check
+  const halt = () => kb?.stop().catch(() => {});
+  async function runCheck() {
+    if (!kb || busy || active()) return; note = ''; hits = 0; busy = starting = true; controls();
+    try { const s = blank('Key check', KEYS.map(k => press(k, [110, 160], [220, 320]))); s.minutes = 1; s.delay = 0; const b = KS.encode(s).bytes; own = true; await kb.upload(b, 60, true); await kb.start(700); st = await kb.status(); }
+    catch (e) { own = false; say(e.message, true); }
+    busy = starting = false; controls();
+  }
+  // Called whenever the keyboard's state is refreshed. Notices starts and stops made with the keyboard's own keys.
+  function tick() {
+    const s = kb && !kb.link.demo && st ? st.state : 0, go = s >= 2;
+    if (go && was < 2) { if (starting || busy || mine) mine = false; else if (view === 'test') pass.start = true; }
+    if (!go && was >= 2 && st?.reason === 3) pass.stop = true;
+    if (busy) mine = true; else if (go) mine = false;
+    was = s; if (view !== 'test') return; const n = [!!kb, kb?.link.demo, s, st?.reason, st?.stopPos, st?.startPos, busy, !!enc, JSON.stringify(pass)].join(); if (n !== sig) { sig = n; checks(); paint(); }
+  }
+  function checks() {
+    if (PLAY) return; const real = kb && !kb.link.demo && st, stop = posName(real ? st.stopPos : keys.stop), start = posName(real ? st.startPos : keys.start), go = running();
+    const btn = (t, f, main, off) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.disabled = !!off; if (main) b.className = 'primary'; return b; };
+    const item = (ok, title, text, ...more) => { const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); li.className = ok ? 'yes' : ''; b.textContent = title; s.textContent = text; d.append(b, s); li.append(d, ...more); return li; };
+    g('checks').replaceChildren(
+      item(real, 'Key Script is installed', real ? `Yes. ${kb.name} answered.` : 'Connect the keyboard and it will answer if the flash worked.', ...real ? [] : [btn('Connect', () => $('connect').click(), true)]),
+      item(pass.typed, 'The keyboard can press keys by itself', pass.typed ? 'Yes. A S D F arrived without you touching them.' : go && own ? 'Hands off. A S D F should light up below.' : 'Types A S D F over and over for up to a minute. ' + (kb?.room ? 'Your saved script is kept.' : 'This replaces the script on the keyboard.'), ...real ? [btn(go && own ? 'Stop' : pass.typed ? 'Run again' : 'Run check', () => go ? halt() : runCheck(), !pass.typed, busy || go && !own)] : []),
+      item(pass.stop, `${stop} stops it`, pass.stop ? 'Yes. The keyboard stopped and let go of every key.' : go ? `Press ${stop} on the keyboard now.` : !real ? 'Connect the keyboard first.' : 'Start something first, then press it while it runs.'),
+      item(pass.start, `${start} starts it`, pass.start ? 'Yes. The keyboard started without this page.' : go ? `Stop it first, then press ${start}.` : !real ? 'Connect the keyboard first.' : st.state === 0 ? 'There’s no script on the keyboard yet, so this key does nothing special.' : `Press ${start} on the keyboard now.`));
+    const all = real && pass.typed && pass.stop && pass.start; g('checkDone').hidden = !all; g('checkDone').lastChild.textContent = ' Your keyboard is ready.' + (kb?.room ? '' : ' Send your own script again before you use it, because the check replaced it.'); g('runMine').disabled = !real || busy || go || !enc || enc.tooBig; g('runMine').textContent = `Run “${cur.name}” here`;
+  }
+  g('runMine').onclick = () => { own = false; note = ''; $('start').click(); };
+  function leave() { const k = kb; if (own && k && !k.link.demo) (running() ? halt() : Promise.resolve()).then(() => k.restore()); own = false; for (const c of [...down.keys()]) release(c, 'stopped watching'); }
+  return { redraw, paint, checks, tick, leave, init() { redraw(); checks(); } };
+})();
+
 const $ = id => document.getElementById(id), copyOf = o => JSON.parse(JSON.stringify(o));
 const store = { get: readStore, set: writeStore };
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -692,10 +792,10 @@ function refresh() { // problems, size and preview, without rebuilding the input
   if (enc) enc.tooBig ||= enc.bytes.length > cap();
   if (enc?.tooBig) g.push(enc.bytes.length > cap() ? `Too long for the keyboard by ${enc.bytes.length - cap()} bytes. Remove some steps.` : `Uses ${enc.ranges} different delay ranges; the keyboard holds ${KS.MAX_TIMES}.`);
   $('problems').textContent = g.join(' '); $('problems').style.color = 'var(--bad)'; $('problems').hidden = !g.length;
-  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${cap().toLocaleString()} bytes of space on the keyboard.` : '';
+  $('size').textContent = enc ? `Uses ${enc.bytes.length.toLocaleString()} of ${cap().toLocaleString()} bytes of space on the keyboard.` + (!kb || kb.link.demo ? '' : !kb.room ? ' This version of Key Script forgets it when unplugged.' : enc.bytes.length <= kb.room ? ' Short enough to stay saved after unplugging.' : ` Too long to stay saved after unplugging (the limit for that is ${kb.room}).`) : '';
   $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; for (const b of ['dup', 'cut', 'copy', 'rm']) $(b).disabled = !sel.size; $('paste').disabled = !clip.length;
   document.querySelectorAll('.tuner').forEach(t => t.draw()); document.querySelectorAll('.step').forEach(el => { const s = cur.steps[el.dataset.i]; el.querySelector('.tune')?.classList.toggle('on', !!(s.holdLean || s.gapLean || s.lean)); });
-  if (view === 'edit') preview(); else if (simActive()) sim.reset(); controls(); guide.paint();
+  if (view === 'edit') preview(); else if (simActive()) sim.reset(); controls(); tester.checks(); guide.paint();
 }
 function preview() {
   const svg = $('strip'); svg.replaceChildren(); $('est').textContent = ''; if (!enc || enc.tooBig) { svg.setAttribute('height', 0); return; }
@@ -723,13 +823,13 @@ function controls() {
   const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
   $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
   $('info').textContent = !kb ? 'Nothing is connected. Use Simulate to test without a keyboard.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
-    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet (unplugging it erases the script). Click Start here to send it. After that, ${posName(st.startPos)} starts it too.` : `Click Start here, or press ${posName(st.startPos)} on the keyboard. The keyboard runs the last script you sent from this page.`;
+    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet${kb.room ? '' : ' (unplugging it erases the script)'}. Click Start here to send it. After that, ${posName(st.startPos)} starts it too.` : `Click Start here, or press ${posName(st.startPos)} on the keyboard. The keyboard runs the last script you sent from this page.` + (st.saved ? ' It’s saved on the keyboard, so it works on any computer.' : '');
   $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig || st.stopPos == null; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
   $('kStop').textContent = posName(st ? st.stopPos : keys.stop); $('kStart').textContent = posName(st ? st.startPos : keys.start);
   $('keyNote').textContent = kb || board.generic || PLAY ? '' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
   $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : (st ? st.stopPos : keys.stop) == null ? 'You haven’t chosen a stop key yet.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen. It won’t light up on a keyboard checker, because it only stops scripts now.`;
   for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = run || !!kb && !st; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
-  guide.tick();
+  guide.tick(); tester.tick();
 }
 async function attach(link) {
   await detach(); const k = new Keyboard(link);
@@ -748,8 +848,8 @@ async function poll(k) {
     await new Promise(r => setTimeout(r, learning || active() ? 150 : 500));
   }
 }
-function keepKeys(stop, start, pending) { keys = { stop, start, pending, chosen: true }; store.set('keys3', { ...store.get('keys3', {}), [board.id]: keys }); sim.setStop(); guide.paint(); }
-function setBoard(b) { useBoard(b); sim.redraw(); drawPicker(); controls(); guide.paint(); }
+function keepKeys(stop, start, pending) { keys = { stop, start, pending, chosen: true }; store.set('keys3', { ...store.get('keys3', {}), [board.id]: keys }); sim.setStop(); tester.paint(); tester.checks(); guide.paint(); }
+function setBoard(b) { useBoard(b); sim.redraw(); tester.redraw(); drawPicker(); controls(); guide.paint(); }
 // The add-on says which keyboard it was built for, so the drawing always matches.
 async function matchBoard(k, dev) {
   try { const all = (await catalog.load()).filter(r => KS.crc16(new TextEncoder().encode(r[0])) === k.target), row = all.find(r => r[3] === dev.vendorId && r[4] === dev.productId) || (all.length === 1 ? all[0] : null); if (row && row[0] !== board.id) { setBoard(await catalog.board(row[0])); } } catch { }
@@ -1004,6 +1104,7 @@ const guide = (() => {
       real ? steps('Open a blank document, like Notepad.', ['Set ', h('b', { text: 'Stop after' }), ' to 1 minute and click ', h('b', { text: 'Start' }), ' below. You’ll have a few seconds.'], 'Click inside the blank document. Your keyboard starts pressing keys.', ['Press your stop key', st?.stopPos != null ? [' (', h('b', { text: posName(st.stopPos) }), ')'] : '', '. ', h('b', { text: 'Everything should stop at once. ' }), 'If it ever doesn’t, unplug the keyboard.'].flat())
         : [P('Plug the keyboard in with its cable. Click below, choose it in the list your browser shows, and click Connect.'), h('p', {}, h('button', { cls: 'primary', id: 'gConnect', onclick: () => $('connect').click(), text: 'Connect my keyboard' })), P(h('span', { cls: 'muted', text: 'It needs Chrome or Edge on a computer. If your keyboard isn’t in the list, or it says something needs installing, go back one step.' }))],
       real && st?.reason === 3 && note('good', h('b', { text: 'The stop key works. ' }), 'You’re all set. Set how long you want it to run, and click Start whenever you like.'),
+      real && P('To check each part separately and watch the keys arrive, use ', B('Test keys', () => show('test')), '.'),
       real && note('', 'Your keyboard runs the script by itself, so you can close this page. Don’t leave it running where random key presses could cause trouble, and check the rules first: many online games ban this.'),
       real && h('div', { cls: 'right-in', id: 'runSlot' }), nav(real ? () => { writeStore('ran', 1); show('edit'); } : null, 'Done')];
   }
@@ -1026,9 +1127,9 @@ const guide = (() => {
 })();
 
 function show(v, n) {
-  view = v; if (n) step = n; writeStore('view', v); document.body.classList.toggle('guide', v === 'guide'); $('editView').hidden = v !== 'edit';
-  for (const [b, x] of [['tabGuide', 'guide'], ['tabEdit', 'edit'], ['tabSim', 'sim']]) { $(b).classList.toggle('on', v === x); $(b).setAttribute('aria-pressed', v === x); } if (!simActive()) sim.pause(); render(); if (n) guide.paint(true);
+  if (view === 'test' && v !== 'test') tester.leave(); view = v; $('testView').hidden = v !== 'test'; document.body.classList.toggle('testing', v === 'test'); if (n) step = n; writeStore('view', v); document.body.classList.toggle('guide', v === 'guide'); $('editView').hidden = v !== 'edit';
+  for (const [b, x] of [['tabGuide', 'guide'], ['tabEdit', 'edit'], ['tabSim', 'sim'], ['tabTest', 'test']]) { $(b).classList.toggle('on', v === x); $(b).setAttribute('aria-pressed', v === x); } if (!simActive()) sim.pause(); render(); if (n) guide.paint(true);
 }
-$('tabGuide').onclick = () => show('guide'); $('tabEdit').onclick = () => show('edit'); $('tabSim').onclick = () => show('sim'); $('boardChange').onclick = () => show('guide', 1);
-step = Math.min(5, Math.max(1, readStore('step', 1) | 0)); show(['guide', 'edit', 'sim'].includes(readStore('view')) ? readStore('view') : 'guide');
+$('tabGuide').onclick = () => show('guide'); $('tabEdit').onclick = () => show('edit'); $('tabSim').onclick = () => show('sim'); $('tabTest').onclick = () => show('test'); tester.init(); $('boardChange').onclick = () => show('guide', 1);
+step = Math.min(5, Math.max(1, readStore('step', 1) | 0)); show(['guide', 'edit', 'sim', 'test'].includes(readStore('view')) ? readStore('view') : 'guide');
 </script></body></html>

@@ -1,0 +1,84 @@
+// The Test keys view: lights up every key press that really reaches this computer, and checks the add-on step by step.
+const tester = (() => {
+  const g = id => document.getElementById(id), on = () => view === 'test' && !document.querySelector('dialog[open]');
+  const nice = u => u === 0xE6 ? 'AltGr' : KS.byUsage.get(u)[2], secs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
+  const KEYS = ['KeyA', 'KeyS', 'KeyD', 'KeyF'], USAGES = KEYS.map(c => KS.byCode.get(c)[1]);
+  let caps = [], down = new Map(), tested = new Set(), ctrlAt = -1, last = null, note = '';
+  // was = the keyboard's state at the last look. mine = this page started the run. own = it's the A S D F check.
+  let pass = { typed: 0, stop: false, start: false }, was = 0, mine = false, own = false, starting = false, hits = 0, sig = '';
+  const running = () => active() && !kb?.link.demo;
+
+  // ---------- drawing
+  function redraw() { caps = drawBoard(g('testBoard'), board.keys); down.clear(); tested.clear(); last = null; paint(); }
+  function paint() {
+    const held = new Set([...down.values()].map(d => d.u));
+    for (const c of caps) { const s = c.pos === keys.stop, a = c.pos === keys.start; c.el.classList.toggle('dn', held.has(c.usage)); c.el.classList.toggle('ok', tested.has(c.usage) || s && pass.stop || a && pass.start); c.el.classList.toggle('sk', s); c.el.classList.toggle('ak', a); }
+    const n = caps.filter(c => c.usage && tested.has(c.usage)).length; g('testCount').textContent = `${n} of ${caps.filter(c => c.usage).length} keys seen`;
+    g('testHeld').textContent = held.size ? 'Down right now: ' + [...held].map(nice).join(' + ') : last ? `Last key: ${nice(last.u)}, held ${secs(last.ms)}` : 'No keys pressed yet';
+    g('testNote').textContent = note; g('testNote').hidden = !note;
+  }
+  function row(u, at) { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = nice(u); s.textContent = 'down…'; li.append(b, s); g('testLog').prepend(li); while (g('testLog').children.length > 60) g('testLog').lastChild.remove(); return { u, at, s }; }
+  function release(code, why) { const d = down.get(code); if (!d) return; down.delete(code); const ms = performance.now() - d.at; last = { u: d.u, ms }; d.s.textContent = why || `held ${secs(ms)}`; hush(code); }
+
+  // ---------- sounds: a short note per key, higher to the right and further up
+  let audio, voices = new Map(), snd = readStore('sound', { on: true, vol: 40 });
+  function beep(code, u) {
+    if (!snd.on || !+snd.vol) return; try { audio ||= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { return; }
+    const k = board.keys.find(k => k.u === u), scale = [0, 2, 4, 7, 9], i = k ? Math.max(0, Math.round(k.x * .7 + (5 - Math.min(5, k.y)) * 2)) : 8, t = audio.currentTime, o = audio.createOscillator(), a = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = 196 * 2 ** ((Math.floor(i / 5) * 12 + scale[i % 5]) / 12); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(snd.vol / 100 * .5, t + .008); a.gain.exponentialRampToValueAtTime(.0008, t + .9); o.connect(a).connect(audio.destination); o.start(t); o.stop(t + .95); voices.set(code, a);
+  }
+  function hush(code) { const a = voices.get(code); if (!a) return; voices.delete(code); const t = audio.currentTime; a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(0, t, .04); }
+  g('sndOn').checked = snd.on; g('sndVol').value = snd.vol; g('sndOn').onchange = g('sndVol').oninput = () => { snd = { on: g('sndOn').checked, vol: +g('sndVol').value }; writeStore('sound', snd); };
+
+  // ---------- what the computer receives
+  const inBox = e => e.target.closest?.('textarea,select,input:not([type=range]):not([type=checkbox])');
+  addEventListener('keydown', e => {
+    if (!on() || inBox(e) && !running()) return; const ctl = e.target.closest?.('button,input'), k = KS.byCode.get(e.code);
+    if (!(e.code === 'Tab' && !running()) && !(ctl && !running() && ['Enter', 'Space'].includes(e.code)) && !(e.ctrlKey && !e.getModifierState('AltGraph') && !/^Control/.test(e.code))) e.preventDefault();
+    if (e.repeat || !k || down.has(e.code)) return;
+    // Windows sends a made-up Left Ctrl just before AltGr on layouts such as Spanish.
+    if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && down.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { down.get('ControlLeft').s.parentNode.remove(); down.delete('ControlLeft'); hush('ControlLeft'); if (!ctrlSeen) tested.delete(0xE0); }
+    if (e.code !== 'ControlLeft') ctrlSeen = tested.has(0xE0);
+    down.set(e.code, row(k[1], performance.now())); tested.add(k[1]); beep(e.code, k[1]); if (own && running() && KEYS.includes(e.code) && ++hits >= 4) pass.typed = 1;
+    const p = codePos(e.code); note = '';
+    if (p != null && p === keys.stop) note = `Your computer received ${posName(p)}. With Key Script installed it never should, because the keyboard keeps its stop key to itself. Either you pressed it on another keyboard, or this one doesn’t have Key Script or uses a different stop key.`;
+    else if (p != null && p === keys.start) note = `Your computer received ${posName(p)}, so it acted as a normal key and didn’t start anything. That means there’s no script on the keyboard right now. Send one with a Run button above. ${kb?.room ? '' : 'Unplugging the keyboard erases the script.'}`;
+    paint(); checks();
+  }, true);
+  let ctrlSeen = false;
+  addEventListener('keyup', e => { if (view !== 'test') return; if (e.code === 'PrintScreen' && on() && !down.has(e.code)) { down.set(e.code, row(0x46, performance.now())); tested.add(0x46); beep(e.code, 0x46); } release(e.code); paint(); }, true);
+  addEventListener('blur', () => { if (view !== 'test') return; for (const c of [...down.keys()]) release(c, 'lost sight of it'); if (own && running()) { halt(); note = 'The check stopped because you left this page.'; } paint(); });
+  g('testReset').onclick = () => { tested.clear(); last = null; note = ''; pass = { typed: 0, stop: false, start: false }; hits = 0; g('testLog').replaceChildren(); paint(); checks(); };
+  g('testView').addEventListener('click', e => { if (e.detail > 0) e.target.closest('button,input[type=checkbox]')?.blur(); });
+
+  // ---------- the check
+  const halt = () => kb?.stop().catch(() => {});
+  async function runCheck() {
+    if (!kb || busy || active()) return; note = ''; hits = 0; busy = starting = true; controls();
+    try { const s = blank('Key check', KEYS.map(k => press(k, [110, 160], [220, 320]))); s.minutes = 1; s.delay = 0; const b = KS.encode(s).bytes; own = true; await kb.upload(b, 60, true); await kb.start(700); st = await kb.status(); }
+    catch (e) { own = false; say(e.message, true); }
+    busy = starting = false; controls();
+  }
+  // Called whenever the keyboard's state is refreshed. Notices starts and stops made with the keyboard's own keys.
+  function tick() {
+    const s = kb && !kb.link.demo && st ? st.state : 0, go = s >= 2;
+    if (go && was < 2) { if (starting || busy || mine) mine = false; else if (view === 'test') pass.start = true; }
+    if (!go && was >= 2 && st?.reason === 3) pass.stop = true;
+    if (busy) mine = true; else if (go) mine = false;
+    was = s; if (view !== 'test') return; const n = [!!kb, kb?.link.demo, s, st?.reason, st?.stopPos, st?.startPos, busy, !!enc, JSON.stringify(pass)].join(); if (n !== sig) { sig = n; checks(); paint(); }
+  }
+  function checks() {
+    if (PLAY) return; const real = kb && !kb.link.demo && st, stop = posName(real ? st.stopPos : keys.stop), start = posName(real ? st.startPos : keys.start), go = running();
+    const btn = (t, f, main, off) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.disabled = !!off; if (main) b.className = 'primary'; return b; };
+    const item = (ok, title, text, ...more) => { const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); li.className = ok ? 'yes' : ''; b.textContent = title; s.textContent = text; d.append(b, s); li.append(d, ...more); return li; };
+    g('checks').replaceChildren(
+      item(real, 'Key Script is installed', real ? `Yes. ${kb.name} answered.` : 'Connect the keyboard and it will answer if the flash worked.', ...real ? [] : [btn('Connect', () => $('connect').click(), true)]),
+      item(pass.typed, 'The keyboard can press keys by itself', pass.typed ? 'Yes. A S D F arrived without you touching them.' : go && own ? 'Hands off. A S D F should light up below.' : 'Types A S D F over and over for up to a minute. ' + (kb?.room ? 'Your saved script is kept.' : 'This replaces the script on the keyboard.'), ...real ? [btn(go && own ? 'Stop' : pass.typed ? 'Run again' : 'Run check', () => go ? halt() : runCheck(), !pass.typed, busy || go && !own)] : []),
+      item(pass.stop, `${stop} stops it`, pass.stop ? 'Yes. The keyboard stopped and let go of every key.' : go ? `Press ${stop} on the keyboard now.` : !real ? 'Connect the keyboard first.' : 'Start something first, then press it while it runs.'),
+      item(pass.start, `${start} starts it`, pass.start ? 'Yes. The keyboard started without this page.' : go ? `Stop it first, then press ${start}.` : !real ? 'Connect the keyboard first.' : st.state === 0 ? 'There’s no script on the keyboard yet, so this key does nothing special.' : `Press ${start} on the keyboard now.`));
+    const all = real && pass.typed && pass.stop && pass.start; g('checkDone').hidden = !all; g('checkDone').lastChild.textContent = ' Your keyboard is ready.' + (kb?.room ? '' : ' Send your own script again before you use it, because the check replaced it.'); g('runMine').disabled = !real || busy || go || !enc || enc.tooBig; g('runMine').textContent = `Run “${cur.name}” here`;
+  }
+  g('runMine').onclick = () => { own = false; note = ''; $('start').click(); };
+  function leave() { const k = kb; if (own && k && !k.link.demo) (running() ? halt() : Promise.resolve()).then(() => k.restore()); own = false; for (const c of [...down.keys()]) release(c, 'stopped watching'); }
+  return { redraw, paint, checks, tick, leave, init() { redraw(); checks(); } };
+})();

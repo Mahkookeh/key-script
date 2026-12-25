@@ -15,12 +15,15 @@ typedef struct { struct { keypos_t key; bool pressed; } event; } keyrecord_t;
 #define KS_TARGET "test/board"
 #define VIA_ENABLE
 #define ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(a, b, c) _Static_assert(1, "")
-extern uint32_t T, EE; extern int USB, HAS_PAUSE;
+#define EECONFIG_MODULE_KEYSCRIPT_DATA_SIZE 62
+extern uint8_t EEP[62];
+#define EE (*(uint32_t *)EEP)
+extern uint32_t T; extern int USB, HAS_PAUSE;
 static inline uint32_t timer_read32(void) { return T; }
 static inline uint16_t timer_read(void) { return T; }
 static inline uint16_t timer_elapsed(uint16_t t) { return (uint16_t)T - t; }
-static inline void eeconfig_read_keyscript_datablock(void *p, uint32_t o, uint32_t n) { (void)o; memcpy(p, &EE, n); }
-static inline void eeconfig_update_keyscript_datablock(const void *p, uint32_t o, uint32_t n) { (void)o; memcpy(&EE, p, n); }
+static inline void eeconfig_read_keyscript_datablock(void *p, uint32_t o, uint32_t n) { if (o + n > 62) __builtin_trap(); memcpy(p, EEP + o, n); }
+static inline void eeconfig_update_keyscript_datablock(const void *p, uint32_t o, uint32_t n) { if (o + n > 62) __builtin_trap(); memcpy(EEP + o, p, n); }
 static inline uint16_t keymap_key_to_keycode(uint8_t l, keypos_t k) { (void)l; return HAS_PAUSE && k.row == 0 ? (k.col == 16 ? KC_PAUSE : k.col == 15 ? KC_SCROLL_LOCK : 4) : 4; }
 void register_code(uint8_t), unregister_code(uint8_t), clear_keyboard(void);
 static inline void keyboard_post_init_keyscript_kb(void) {}

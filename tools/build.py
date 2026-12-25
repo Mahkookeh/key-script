@@ -12,6 +12,7 @@ from pathlib import Path
 
 RAM = {'atmega32u4': 2560, 'atmega32u2': 1024, 'atmega16u2': 512, 'atmega16u4': 1280, 'at90usb1286': 8192, 'at90usb1287': 8192,
        'at90usb646': 4096, 'at90usb647': 4096, 'at90usb162': 512, 'atmega328p': 2048, 'atmega328': 2048, 'atmega32a': 2048}
+EEPROM = {'atmega16u2': 512, 'at90usb162': 512, 'at90usb1286': 4096, 'at90usb1287': 4096, 'at90usb646': 2048, 'at90usb647': 2048}  # other AVRs: 1024
 LOG = ['']
 STACK = 550  # bytes an AVR keyboard needs free
 
@@ -47,6 +48,14 @@ def plan_order(err):
     return [6, 1]
 
 
+def save_room(info, mcu):
+    """Permanent memory for the stop key, start key and script: as much as fits beside VIA's four layers, which need 100 spare bytes."""
+    if mcu not in RAM:
+        return 508
+    size = info.get('matrix_size', {})
+    return max(4, min(508, EEPROM.get(mcu, 1024) - 1 - 100 - 45 - size.get('rows', 0) * size.get('cols', 0) * 8))
+
+
 def make_keymap(qmk, kb):
     from qmk.keymap import locate_keymap
     src = locate_keymap(kb, 'default')
@@ -73,9 +82,12 @@ def build(qmk, kb, out, jobs):
     try:
         queue, first = [0], True
         err = ''
+        saves = [save_room(info, mcu)] + [n for n in (128, 48, 4) if n < save_room(info, mcu)]
         while queue:
-            opts, note = PLANS[queue.pop(0)]
-            o = {'VIA_ENABLE': 'yes', 'CONSOLE_ENABLE': 'no', 'COMMAND_ENABLE': 'no', **({'LTO_ENABLE': 'yes'} if avr else {}), **opts}
+            plan = queue.pop(0)
+            opts, note = PLANS[plan]
+            save = saves[0]
+            o = {'VIA_ENABLE': 'yes', 'CONSOLE_ENABLE': 'no', 'COMMAND_ENABLE': 'no', 'KS_SAVE': save, **({'LTO_ENABLE': 'yes'} if avr else {}), **opts}
             for f in qmk.glob(f'{safe}_keyscript.*'):
                 f.unlink()
             shutil.rmtree(qmk / '.build', ignore_errors=True)
@@ -96,7 +108,11 @@ def build(qmk, kb, out, jobs):
                     target.write_bytes(data)
                     for f in files:
                         f.unlink()
-                    return {'file': kb + files[0].suffix, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data), 'buf': int(opts.get('KS_BUF', 1024)), 'via': o['VIA_ENABLE'] == 'yes', **({'note': note} if note else {})}
+                    return {'file': kb + files[0].suffix, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data), 'buf': int(opts.get('KS_BUF', 1024)), 'save': max(0, save - 10), 'via': o['VIA_ENABLE'] == 'yes', **({'note': note} if note else {})}
+            if len(saves) > 1 and ('EEPROM' in err or 'Dynamic keymaps are configured' in err):
+                saves.pop(0)  # keep the layers, save less
+                queue.insert(0, plan)
+                continue
             if first:
                 queue, first = plan_order(err), False
         return {'error': ' | '.join([l.strip() for l in err.split('\n') if re.search(r'error|RAM:|too large|overflow|multiple def|undefined ref|not within', l, re.I)][:3])[:400] or err[-300:]}
