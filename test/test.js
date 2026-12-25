@@ -1,6 +1,6 @@
 // node test/test.js — checks the app's encoder against the real firmware engine (compiled with gcc).
 const { execFileSync } = require('child_process'), path = require('path'), os = require('os'), assert = require('assert');
-const KS = require('../app/src/codec.js'), fw = path.join(__dirname, '../firmware/keyscript'), exe = path.join(os.tmpdir(), 'ks_harness');
+const KS = require('../app/src/codec.js'), fw = path.join(__dirname, '../firmware/module/keyscript'), exe = path.join(os.tmpdir(), 'ks_harness');
 execFileSync('gcc', ['-O1', '-Wall', '-Wextra', '-fsanitize=address,undefined', '-fno-sanitize-recover', '-I' + fw, path.join(__dirname, 'harness.c'), path.join(fw, 'engine.c'), '-o', exe]);
 const run = (bytes, lim, seed, stop = 0) => {
   const L = execFileSync(exe, { input: `${lim} ${seed} ${stop} ${Buffer.from(bytes).toString('hex')}`, maxBuffer: 1 << 28 }).toString().trim().split('\n');

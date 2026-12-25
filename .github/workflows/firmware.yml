@@ -1,0 +1,48 @@
+# Builds Key Script firmware for every QMK keyboard and puts the files on the "firmware" branch.
+name: Build keyboard firmware
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['firmware/module/**', 'firmware/QMK_COMMIT', 'tools/build.py', '.github/workflows/firmware.yml']
+concurrency: {group: firmware, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: {shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compilers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-avr avr-libc binutils-avr gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi dfu-util
+      - name: Get QMK
+        run: |
+          git init -q ../qmk && cd ../qmk
+          git remote add origin https://github.com/qmk/qmk_firmware
+          git fetch -q --depth 1 origin "$(cat "$GITHUB_WORKSPACE/firmware/QMK_COMMIT")" && git checkout -q FETCH_HEAD
+          git submodule update -q --init --depth 1 lib/chibios lib/chibios-contrib lib/printf lib/pico-sdk lib/lufa lib/vusb
+          python3 -m venv ../venv && ../venv/bin/pip install -q qmk -r requirements.txt
+      - name: Build
+        run: PATH="$PWD/../venv/bin:$PATH" python3 tools/build.py ../qmk out --shard ${{ matrix.shard }}/20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'fw-${{ matrix.shard }}', path: out, retention-days: 5}
+  collect:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: ../fw, pattern: 'fw-*', merge-multiple: true}
+      - name: Put the files on the firmware branch
+        run: |
+          python3 tools/collect.py ../fw
+          cd ../fw && git init -q -b firmware
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A && git commit -qm "Firmware built from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" firmware

@@ -1,0 +1,2 @@
+#pragma once
+#define EECONFIG_MODULE_KEYSCRIPT_DATA_SIZE 4

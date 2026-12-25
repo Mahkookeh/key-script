@@ -7,7 +7,7 @@ ks_status_t ks;
 static uint8_t  buf[KS_BUF_SIZE];
 static uint8_t  held[KS_MAX_HELD], n_held;
 static uint16_t pc;
-static uint32_t rng, t_start, t_next, t_key, t_ref; // t_ref: when the last key event or wait ended
+static uint32_t rng, t_start, t_next, t_key, t_ref, t_last; // t_ref: when the last key event or wait ended
 static bool     waiting;
 static uint8_t  depth;
 static struct {
@@ -60,7 +60,7 @@ static uint16_t pick(uint16_t lo, uint16_t hi, uint8_t flags) {
     return v;
 }
 
-static uint16_t crc16(const uint8_t *p, uint16_t n) {
+uint16_t ks_crc16(const uint8_t *p, uint16_t n) {
     uint16_t c = 0xFFFF;
     while (n--) {
         c ^= (uint16_t)*p++ << 8;
@@ -139,7 +139,7 @@ uint8_t ks_commit(uint16_t len, uint16_t crc, uint32_t limit_s) {
     if (ks_active()) return KS_E_BUSY;
     ks.state = KS_EMPTY;
     if (len > KS_BUF_SIZE || limit_s == 0) return KS_E_RANGE;
-    if (crc16(buf, len) != crc) return KS_E_CRC;
+    if (ks_crc16(buf, len) != crc) return KS_E_CRC;
     if (!valid(len)) return KS_E_SCRIPT;
     if (limit_s > KS_MAX_LIMIT_S) limit_s = KS_MAX_LIMIT_S;
     ks.limit_ms = limit_s * 1000UL;
@@ -163,6 +163,7 @@ uint8_t ks_start(uint32_t now, uint16_t delay_ms, uint32_t seed) {
     t_start   = now + delay_ms;
     t_key     = t_start - KS_MIN_KEY_GAP;
     t_ref     = t_start;
+    t_last    = now;
     ks.state  = KS_COUNTDOWN;
     return KS_OK;
 }
@@ -193,6 +194,13 @@ static bool set_key(uint8_t k, bool down) {
 }
 
 void ks_tick(uint32_t now) {
+    // The keyboard was asleep or stuck: stop instead of carrying on afterwards.
+    uint32_t gap = now - t_last;
+    t_last       = now;
+    if (ks_active() && gap > KS_MAX_PAUSE) {
+        ks_stop(KS_R_USB);
+        return;
+    }
     if (ks.state == KS_COUNTDOWN) {
         if ((int32_t)(now - t_start) < 0) return;
         ks.state = KS_RUNNING;

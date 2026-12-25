@@ -1,0 +1,7 @@
+{
+    "module_name": "Key Script",
+    "maintainer": "Mahkookeh",
+    "license": "GPL-2.0-or-later",
+    "url": "https://github.com/Mahkookeh/key-script",
+    "features": {"raw": true}
+}
