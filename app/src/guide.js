@@ -83,8 +83,9 @@ const guide = (() => {
   function three() {
     return [h('h2', { text: 'Test it safely' }), P('This plays your script on a pretend keyboard, sped up. Nothing is really typed.'),
       keys.stop == null ? note('warn', h('b', { text: 'First, choose a stop key. ' }), 'It’s the emergency brake: pressing it stops everything at once. Your keyboard has no Pause key, so pick a key you rarely use. It won’t work as a normal key any more.', h('div', { style: 'margin-top:10px' }, h('button', { cls: 'primary', id: 'gStopKey', onclick: () => chooseKey(1), text: 'Choose a stop key' })))
-        : note('', 'Your stop key is ', h('b', { text: posName(keys.stop) }), '. It’s the emergency brake: pressing it stops everything at once. ', B('Change it', () => chooseKey(1))),
-      steps('Click Start. Keys turn blue when they’re pressed.', 'Click the red STOP key on the drawing. Everything should stop right away.', 'Look at the numbers underneath. Is that what you wanted? If not, go back and change the times.'),
+        : note('', 'Your stop key is ', h('b', { text: posName(keys.stop) }), '. It’s the emergency brake: pressing it stops everything at once. ', h('button', { id: 'gStopKey', onclick: () => chooseKey(1), text: 'Change stop key' })),
+      note('', keys.start == null ? 'You don’t have a start key. It’s optional: it lets you start the script from the keyboard, without this page. ' : ['Your start key is ', h('b', { text: posName(keys.start) }), '. It starts the script from the keyboard, without this page. '], h('button', { id: 'gStartKey', onclick: () => chooseKey(2), text: keys.start == null ? 'Choose a start key' : 'Change start key' })),
+      steps('Click Start, or press your start key. Keys turn blue when they’re pressed.', 'Press your stop key, or click the red STOP key on the drawing. Everything should stop right away.', 'Look at the numbers underneath. Is that what you wanted? If not, go back and change the times.'),
       h('div', { id: 'simSlot' }), nav(() => { writeStore('tested', 1); go(4); }, 'Next: install it', keys.stop == null)];
   }
 
