@@ -152,11 +152,11 @@ const guide = (() => {
   function five() {
     if (PLAY) return [h('h2', { text: 'Run it' }), P('Running a script needs a real keyboard and the full site.'), P(link('Open the full site', SITE)), nav()];
     const real = kb && !kb.link.demo;
-    return [h('h2', { text: real ? 'Try a one-minute run' : 'Connect your keyboard' }),
-      real ? steps('Open a blank document, like Notepad.', ['Set ', h('b', { text: 'Stop after' }), ' to 1 minute and click ', h('b', { text: 'Start' }), ' below. You’ll have a few seconds.'], 'Click inside the blank document. Your keyboard starts pressing keys.', ['Press your stop key', st?.stopPos != null ? [' (', h('b', { text: posName(st.stopPos) }), ')'] : '', '. ', h('b', { text: 'Everything should stop at once. ' }), 'If it ever doesn’t, unplug the keyboard.'].flat())
+    return [h('h2', { text: real ? 'Put your script on the keyboard' : 'Connect your keyboard' }),
+      real ? steps(['Click ', h('b', { text: 'Save to keyboard' }), ' below. The keyboard remembers it after that, even unplugged, if the script is short enough.'], ['Open a blank document, like Notepad, and press your start key', st?.startPos != null ? [' (', h('b', { text: posName(st.startPos) }), ')'] : '', '. Your keyboard starts pressing keys.'].flat(), ['Press your stop key', st?.stopPos != null ? [' (', h('b', { text: posName(st.stopPos) }), ')'] : '', '. ', h('b', { text: 'Everything should stop at once. ' }), 'If it ever doesn’t, unplug the keyboard.'].flat())
         : [P('Plug the keyboard in with its cable. Click below, choose it in the list your browser shows, and click Connect.'), h('p', {}, h('button', { cls: 'primary', id: 'gConnect', onclick: () => $('connect').click(), text: 'Connect my keyboard' })), P(h('span', { cls: 'muted', text: 'It needs Chrome or Edge on a computer. If your keyboard isn’t in the list, or it says something needs installing, go back one step.' }))],
-      real && st?.reason === 3 && note('good', h('b', { text: 'The stop key works. ' }), 'You’re all set. Set how long you want it to run, and click Start whenever you like.'),
-      real && P('To watch your script’s keys arrive and check the stop and start keys, use ', B('Test keys', () => show('test')), '.'),
+      real && st?.reason === 3 && note('good', h('b', { text: 'The stop key works. ' }), 'You’re all set. On any computer, plug in the keyboard and press the start key. You don’t need this page.'),
+      real && P('To check what the keyboard really does, step by step, use ', B('Test keyboard', () => show('test')), '.'),
       real && note('', 'Your keyboard runs the script by itself, so you can close this page. Don’t leave it running where random key presses could cause trouble, and check the rules first: many online games ban this.'),
       real && h('div', { cls: 'right-in', id: 'runSlot' }), nav(real ? () => { writeStore('ran', 1); show('edit'); } : null, 'Done')];
   }
@@ -174,7 +174,7 @@ const guide = (() => {
     if ($('simView').parentNode !== simTo) simTo.append($('simView')); if ($('rightBody').parentNode !== runTo) runTo.append($('rightBody')); $('simView').hidden = !(view === 'sim' || inGuide && step === 3);
   }
   let sig = ''; // repaint step 5 only when something it shows has changed
-  function tick() { if (view !== 'guide' || step !== 5) return; const s = [!!kb, kb?.link.demo, st?.stopPos, st?.reason].join(); if (s !== sig) { sig = s; paint(); } }
+  function tick() { if (view !== 'guide' || step !== 5) return; const s = [!!kb, kb?.link.demo, st?.stopPos, st?.startPos, st?.reason].join(); if (s !== sig) { sig = s; paint(); } }
   return { paint, go, tick, describe };
 })();
 

@@ -91,6 +91,17 @@ const KS = (() => {
     return { bytes, ranges: times.length, tooBig: bytes.length > BUF || times.length > MAX_TIMES };
   }
 
+  // Reads a script back from the keyboard's own bytes: which keys it presses, and for how long.
+  function outline(b) {
+    const w = p => b[p] << 8 | b[p + 1], T = i => [w(1 + i * 5), w(3 + i * 5)], out = []; let sometimes = false;
+    for (let p = 1 + b[0] * 5; p < b.length;) {
+      const op = b[p]; if (op === 6) sometimes = true;
+      if (op === 1) { const u = b[p + 1], full = b[p + 2] === 3 && b[p + 4] === 2 && b[p + 5] === u; out.push({ u, hold: full ? T(b[p + 3]) : null, gap: full && b[p + 6] === 3 ? T(b[p + 7]) : null }); }
+      p += op === 4 ? 5 : op === 6 ? 4 : op >= 1 && op <= 3 ? 2 : 1;
+    }
+    return { presses: out, keys: [...new Set(out.map(x => x.u))], sometimes };
+  }
+
   // The keyboard's engine, step for step (engine.c). Used by the preview and the demo keyboard.
   class Engine {
     constructor(onKey) { this.onKey = onKey; this.state = 0; this.reason = 0; this.elapsed = 0; this.presses = 0; this.limit = 0; this.buf = new Uint8Array(BUF); }
@@ -164,6 +175,6 @@ const KS = (() => {
     }
     return steps;
   }
-  return { BUF, MAX_TIMES, KEYS, byCode, byUsage, isPrime, crc16, check, encode, Engine, sample, simulate, fromRecording };
+  return { BUF, MAX_TIMES, KEYS, byCode, byUsage, isPrime, crc16, check, encode, outline, Engine, sample, simulate, fromRecording };
 })();
 if (typeof module !== 'undefined') module.exports = KS;

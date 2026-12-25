@@ -4,7 +4,8 @@ const tester = (() => {
   const nice = u => u === 0xE6 ? 'AltGr' : KS.byUsage.get(u)[2], secs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
   let caps = [], down = new Map(), tested = new Set(), ctrlAt = -1, last = null, note = '';
   // was = the keyboard's state at the last look. mine = this page started the run.
-  let pass = { typed: 0, stop: false, start: false }, was = 0, mine = false, starting = false, sig = '';
+  let pass = { typed: 0, stop: false, start: false }, was = 0, mine = false, sig = '', has = null, asked = '', holds = [];
+  const span = ([a, b]) => a === b ? secs(a) : `${secs(a)} to ${secs(b)}`;
   const running = () => active() && !kb?.link.demo;
 
   // ---------- drawing
@@ -17,7 +18,10 @@ const tester = (() => {
     g('testNote').textContent = note; g('testNote').hidden = !note;
   }
   function row(u, at) { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = nice(u); s.textContent = 'down…'; li.append(b, s); g('testLog').prepend(li); while (g('testLog').children.length > 60) g('testLog').lastChild.remove(); return { u, at, s }; }
-  function release(code, why) { const d = down.get(code); if (!d) return; down.delete(code); const ms = performance.now() - d.at; last = { u: d.u, ms }; d.s.textContent = why || `held ${secs(ms)}`; hush(code); }
+  function release(code, why) { const d = down.get(code); if (!d) return; down.delete(code); const ms = performance.now() - d.at; last = { u: d.u, ms }; d.s.textContent = why || `held ${secs(ms)}`; hush(code);
+    // Time it against the script on the keyboard, unless the stop key cut it short.
+    const p = running() && !why && has?.presses.filter(p => p.u === d.u && p.hold); if (p?.length) setTimeout(() => { if (!running()) return; holds.push({ ms, ok: p.some(p => ms >= p.hold[0] - 40 && ms <= p.hold[1] + 40) }); checks(); }, 700);
+  }
 
   // ---------- sounds: a short note per key, higher to the right and further up
   let audio, voices = new Map(), snd = readStore('sound', { on: true, vol: 40 });
@@ -38,49 +42,54 @@ const tester = (() => {
     // Windows sends a made-up Left Ctrl just before AltGr on layouts such as Spanish.
     if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && down.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { down.get('ControlLeft').s.parentNode.remove(); down.delete('ControlLeft'); hush('ControlLeft'); if (!ctrlSeen) tested.delete(0xE0); }
     if (e.code !== 'ControlLeft') ctrlSeen = tested.has(0xE0);
-    down.set(e.code, row(k[1], performance.now())); tested.add(k[1]); beep(e.code, k[1]); if (running() && !pass.typed && scriptKeys(onKb() || cur).has(e.code)) pass.typed = nice(k[1]);
+    down.set(e.code, row(k[1], performance.now())); tested.add(k[1]); beep(e.code, k[1]); if (running() && has?.keys.includes(k[1])) { pass.typed ||= []; if (!pass.typed.includes(k[1])) pass.typed.push(k[1]); }
     const p = codePos(e.code); note = '';
     if (p != null && p === keys.stop) note = `Your computer received ${posName(p)}. With Key Script installed it never should, because the keyboard keeps its stop key to itself. Either you pressed it on another keyboard, or this one doesn’t have Key Script or uses a different stop key.`;
-    else if (p != null && p === keys.start) note = `Your computer received ${posName(p)}, so it acted as a normal key and didn’t start anything. That means there’s no script on the keyboard right now. Click Run above to send yours. ${kb?.room ? '' : 'Unplugging the keyboard erases the script.'}`;
+    else if (p != null && p === keys.start) note = `Your computer received ${posName(p)}, so it acted as a normal key and didn’t start anything. That means there’s no script on the keyboard right now. Make one on the Edit page and click Save to keyboard. ${kb?.room ? '' : 'Unplugging the keyboard erases the script.'}`;
     paint(); checks();
   }, true);
   let ctrlSeen = false;
   addEventListener('keyup', e => { if (view !== 'test') return; if (e.code === 'PrintScreen' && on() && !down.has(e.code)) { down.set(e.code, row(0x46, performance.now())); tested.add(0x46); beep(e.code, 0x46); } release(e.code); paint(); }, true);
   addEventListener('blur', () => { if (view !== 'test') return; for (const c of [...down.keys()]) release(c, 'lost sight of it'); paint(); });
-  g('testReset').onclick = () => { tested.clear(); last = null; note = ''; pass = { typed: 0, stop: false, start: false }; g('testLog').replaceChildren(); paint(); checks(); };
+  g('testReset').onclick = () => { tested.clear(); last = null; note = ''; pass = { typed: 0, stop: false, start: false }; holds = []; g('testLog').replaceChildren(); paint(); checks(); };
   g('testView').addEventListener('click', e => { if (e.detail > 0) e.target.closest('button,input[type=checkbox]')?.blur(); });
 
   // ---------- the check
-  const halt = () => kb?.stop().catch(() => {}), scriptKeys = s => new Set(s.steps.filter(x => x.key).map(x => x.key));
-  // Which of your scripts is on the keyboard right now?
-  const onKb = () => { if (!kb || kb.link.demo || !st || !st.state) return null; return [cur, ...scripts].find(s => { if (KS.check(s).some(p => !p.warn)) return false; const b = KS.encode(s).bytes; return b.length === st.len && KS.crc16(b) === st.crc; }) || null; };
-  async function runMine() {
-    if (!kb || busy || active() || !enc || enc.tooBig) return; note = ''; pass.typed = 0; busy = starting = true; controls();
-    try { await kb.upload(enc.bytes, Math.max(1, Math.round(cur.minutes * 60))); await kb.start(1000); st = await kb.status(); }
-    catch (e) { say(e.message, true); }
-    busy = starting = false; controls();
+  // Read the script back from the keyboard itself, whenever it changes.
+  async function look() {
+    const k = kb, id = st && st.state && !k.link.demo ? st.len + ':' + st.crc : ''; if (id === asked) return; asked = id; has = null; holds = []; pass.typed = 0; if (!id) return;
+    try { const b = await k.read(st.len); if (asked !== id) return; if (KS.crc16(b) !== st.crc) throw 0; has = KS.outline(b); } catch { if (asked === id) asked = ''; }
+    checks();
+  }
+  function describe() {
+    const say = has.presses.slice(0, 4).map(p => nice(p.u) + (p.hold ? ` held ${span(p.hold)}` : '') + (p.gap ? `, then ${span(p.gap)} of nothing` : '')).join('. Then ');
+    return say + (has.presses.length > 4 ? `. Then ${has.presses.length - 4} more` : '') + `. Stops by itself after ${+(st.limit / 60000).toFixed(1)} min.` + (st.saved ? ' It’s saved, so it survives unplugging.' : kb.room ? ' It isn’t saved, so unplugging erases it.' : ' This version of Key Script forgets it when unplugged.');
+  }
+  function heard() {
+    const all = has.keys.map(nice), got = pass.typed.map(nice), bad = holds.filter(h => !h.ok).length, ms = holds.map(h => h.ms);
+    return `Arrived: ${got.join(', ')}` + (got.length < all.length ? ` (${got.length} of ${all.length} keys so far).` : '.') + (ms.length ? ` ${ms.length} full hold${ms.length > 1 ? 's' : ''}, ${span([Math.min(...ms), Math.max(...ms)])}. ` + (bad ? `${bad} outside the times in the script.` : 'All within the times in the script.') : ' Keep it running to time some full holds.');
   }
   // Called whenever the keyboard's state is refreshed. Notices starts and stops made with the keyboard's own keys.
   let seenKb = null;
   function tick() {
-    if (kb && kb !== seenKb) { seenKb = kb; pass = { typed: 0, stop: false, start: false }; was = 0; mine = false; note = ''; } // plugged in again, maybe with a new version: check afresh
+    if (kb && kb !== seenKb) { seenKb = kb; pass = { typed: 0, stop: false, start: false }; was = 0; mine = false; note = ''; holds = []; has = null; asked = ''; } // plugged in again, maybe with a new version: check afresh
     const s = kb && !kb.link.demo && st ? st.state : 0, go = s >= 2;
-    if (go && was < 2) { if (starting || busy || mine) mine = false; else if (view === 'test') pass.start = true; }
+    if (go && was < 2) { if (busy || mine) mine = false; else if (view === 'test') pass.start = true; }
     if (!go && was >= 2 && st?.reason === 3) pass.stop = true;
-    if (busy) mine = true; else if (go) mine = false;
-    was = s; if (view !== 'test') return; const n = [!!kb, kb?.link.demo, s, st?.reason, st?.crc, st?.saved, st?.stopPos, st?.startPos, busy, !!enc, JSON.stringify(pass)].join(); if (n !== sig) { sig = n; checks(); paint(); }
+    mine = busy === 'start';
+    was = s; if (view !== 'test') return; if (kb && st) look(); const n = [!!kb, kb?.link.demo, s, st?.reason, st?.crc, st?.saved, st?.stopPos, st?.startPos, busy, !!enc, JSON.stringify(pass)].join(); if (n !== sig) { sig = n; checks(); paint(); }
   }
   function checks() {
     if (PLAY) return; const real = kb && !kb.link.demo && st, stop = posName(real ? st.stopPos : keys.stop), start = posName(real ? st.startPos : keys.start), go = running();
     const btn = (t, f, main, off) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.disabled = !!off; if (main) b.className = 'primary'; return b; };
     const item = (ok, title, text, ...more) => { const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); li.className = ok ? 'yes' : ''; b.textContent = title; s.textContent = text; d.append(b, s); li.append(d, ...more); return li; };
-    const pick = off => { const e = document.createElement('select'); e.id = 'testPick'; e.setAttribute('aria-label', 'Script to test'); e.disabled = off || busy; for (const s of scripts) e.append(new Option(s.name, s.id, false, s === cur)); e.onchange = () => { pass.typed = 0; open(scripts.find(s => s.id === e.value)); }; return e; };
-    const held = onKb(); g('onKb').hidden = !real || !st.state; g('onKb').textContent = held ? `On the keyboard now: “${held.name}”${st.saved ? ', saved, so it works on any computer.' : kb?.room && !st.saved ? ', but only until you unplug it.' : ', until you unplug it.'} ${start} runs this one.` : `The keyboard has a script that isn’t in your list, or that you’ve changed since. ${start} runs that one until you click Run.`;
+    const wait = 'Connect the keyboard first.', none = 'Put a script on the keyboard first.';
     g('checks').replaceChildren(
-      item(real, 'Key Script is installed', real ? `Yes. ${kb.name} answered.` : 'Connect the keyboard and it will answer if the flash worked.', ...real ? [] : [btn('Connect', () => $('connect').click(), true)]),
-      item(pass.typed, 'Your script presses its keys', pass.typed ? `Yes. ${pass.typed} went down without you touching it. The list at the bottom shows how long each press is held.` : go ? 'Hands off. The script’s keys should light up below.' : !enc || enc.tooBig ? 'This script has a problem. Fix it on the Edit page first.' : `Sends “${cur.name}” to the keyboard and runs it.${kb?.room && enc.bytes.length <= kb.room ? ' It stays saved there after unplugging.' : ''}`, pick(go), ...real ? [btn(go ? 'Stop' : pass.typed ? 'Run again' : 'Run', () => go ? halt() : runMine(), !go, busy || !go && (!enc || enc.tooBig))] : []),
-      item(pass.stop, `${stop} stops it`, pass.stop ? 'Yes. The keyboard stopped and let go of every key.' : go ? `Press ${stop} on the keyboard now.` : !real ? 'Connect the keyboard first.' : `Click Run above, then press ${stop} while your script is running.`),
-      item(pass.start, `${start} starts it`, pass.start ? 'Yes. The keyboard started without this page.' : go ? `Stop it first, then press ${start}.` : !real ? 'Connect the keyboard first.' : st.state === 0 ? `Click Run above first. There’s no script on the keyboard yet, so ${start} is just a normal key.` : `Press ${start} on the keyboard now.`));
+      item(real, 'Connected', real ? `${kb.name} answered. Key Script is installed.` : 'Plug in the keyboard you want to test and connect it.', ...real ? [] : [btn('Connect', () => $('connect').click(), true)]),
+      item(real && has, 'What’s on the keyboard', !real ? wait : !st.state ? 'Nothing yet. Make a script on the Edit page and click Save to keyboard.' : has ? describe() : 'Reading it…', ...real && !st.state ? [btn('Go to Edit', () => show('edit'), true)] : []),
+      item(pass.start, `${start} starts it`, pass.start ? 'Yes. The keyboard started by itself.' : !real ? wait : !st.state ? none : st.startPos == null ? 'No start key yet. Choose one on the right.' : go ? `It’s already running. Press ${stop}, then ${start}.` : `Press ${start} on the keyboard now.`),
+      item(pass.typed && !holds.some(h => !h.ok), 'It types what the script says', !real ? wait : !st.state ? none : pass.typed && has ? heard() : go ? 'Hands off. Waiting for its keys to arrive…' : `Press ${start}, then take your hands off the keyboard and watch below.`),
+      item(pass.stop, `${stop} stops it`, pass.stop ? 'Yes. The keyboard stopped and let go of every key.' : !real ? wait : !st.state ? none : go ? `When you’ve seen enough, press ${stop} on the keyboard.` : `Press ${start} first, then press ${stop} while it runs.`));
     g('checkDone').hidden = !(real && pass.typed && pass.stop && pass.start);
   }
   function leave() { for (const c of [...down.keys()]) release(c, 'stopped watching'); }

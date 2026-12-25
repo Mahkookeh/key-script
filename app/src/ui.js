@@ -118,14 +118,22 @@ const REASON = ['', 'Finished the script.', 'Time’s up.', 'Stopped with the st
 const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 let msgT; function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; $('msg').hidden = false; clearTimeout(msgT); msgT = setTimeout(() => $('msg').hidden = true, bad ? 8000 : 4000); }
 let heldNow = new Set();
+// Is the script open here the same as the one on the keyboard, time limit included?
+const limitS = () => Math.min(14400, Math.max(1, Math.round(cur.minutes * 60))), same = () => !!(st && st.state && enc && st.len === enc.bytes.length && st.crc === KS.crc16(enc.bytes) && st.limit === limitS() * 1000), fits = () => !kb?.room || enc.bytes.length <= kb.room;
+const kept = () => same() && (st.saved || !kb.room || !fits());
+function syncText() {
+  if (!kb || !st) return ''; if (!st.state) return 'The keyboard has no script yet.'; const forget = !kb.room ? 'This version of Key Script forgets it when unplugged.' : 'It’s too long to stay there after unplugging.';
+  if (!same()) return `“${cur.name}” as it is here isn’t on the keyboard. The keyboard still has the last script you saved.`;
+  return st.saved ? `“${cur.name}” is saved on the keyboard. It works on any computer, without this page.` : kept() ? `“${cur.name}” is on the keyboard. ${forget}` : `“${cur.name}” is on the keyboard, but not saved yet.`;
+}
 function controls() {
   const run = active(); $('conn').textContent = kb ? `Connected to ${kb.name}` : 'No keyboard connected'; $('conn').className = kb ? 'on' : '';
   $('connect').textContent = kb && !kb.link.demo ? 'Disconnect' : 'Connect keyboard'; $('demo').textContent = kb?.link.demo ? 'Leave the demo' : 'Try the demo';
   const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
   $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
   $('info').textContent = !kb ? 'Nothing is connected. Use Simulate to test without a keyboard.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
-    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet${kb.room ? '' : ' (unplugging it erases the script)'}. Click Start here to send it. After that, ${posName(st.startPos)} starts it too.` : `Click Start here, or press ${posName(st.startPos)} on the keyboard. The keyboard runs the last script you sent from this page.` + (st.saved ? ' It’s saved on the keyboard, so it works on any computer.' : '');
-  $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig || st.stopPos == null; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
+    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet${kb.room ? '' : ' (unplugging it erases the script)'}. Click Save to keyboard.` : `Press ${posName(st.startPos)} on the keyboard to run its script.`;
+  $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig || st.stopPos == null; $('start').textContent = busy === 'start' ? 'Sending to keyboard…' : !kb || same() ? 'Start now' : 'Save and start now'; $('save').disabled = !kb || !st || run || busy || !enc || enc.tooBig || kept(); $('save').textContent = busy === 'save' ? 'Saving…' : kb && st && kept() ? 'Saved on the keyboard' : 'Save to keyboard'; $('sync').textContent = syncText(); $('stop').disabled = !kb;
   $('kStop').textContent = posName(st ? st.stopPos : keys.stop); $('kStart').textContent = posName(st ? st.startPos : keys.start);
   $('keyNote').textContent = kb || board.generic || PLAY ? '' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
   $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : (st ? st.stopPos : keys.stop) == null ? 'You haven’t chosen a stop key yet.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen. It won’t light up on a keyboard checker, because it only stops scripts now.`;
@@ -181,10 +189,15 @@ addEventListener('keyup', e => { if (choosing && e.code === 'PrintScreen') chose
 async function learn(role) { if (!kb || kb.link.demo) return chooseKey(role); try { await kb.learn(role); learning = role; learnFrom = role === 1 ? st.stopPos : st.startPos; st.learn = role; controls(); } catch (e) { say(e.message, true); } }
 let cancelled = false;
 $('start').onclick = async () => {
-  if ($('start').disabled) return; busy = true; cancelled = false; controls();
-  try { await kb.upload(enc.bytes, Math.max(1, Math.round(cur.minutes * 60))); if (!cancelled) await kb.start(Math.max(0, Math.min(60, cur.delay || 0)) * 1000); if (cancelled) await kb.stop(); st = await kb.status(); }
+  if ($('start').disabled) return; busy = 'start'; cancelled = false; controls();
+  try { if (!kept()) await kb.upload(enc.bytes, limitS()); if (!cancelled) await kb.start(Math.max(0, Math.min(60, cur.delay || 0)) * 1000); if (cancelled) await kb.stop(); st = await kb.status(); }
   catch (e) { say(e.message, true); }
   busy = false; $('start').blur(); controls();
+};
+$('save').onclick = async () => {
+  if ($('save').disabled) return; busy = 'save'; controls();
+  try { await kb.upload(enc.bytes, limitS()); st = await kb.status(); if (!same()) throw new Error('The keyboard didn’t keep the script. Try again.'); say(st.saved ? 'Saved on the keyboard.' : 'Sent to the keyboard.'); } catch (e) { say(e.message, true); }
+  busy = false; $('save').blur(); controls();
 };
 $('stop').onclick = async () => { cancelled = true; try { await kb.stop(); } catch { say('Couldn’t reach the keyboard. Press the stop key or unplug it.', true); } };
 $('learnStop').onclick = () => learn(1); $('learnStart').onclick = () => learn(2);

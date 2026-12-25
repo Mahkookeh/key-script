@@ -11,7 +11,8 @@ The guide on that page takes you through everything. You don't need to know anyt
 2. **Your script:** answer a few questions, or type the keys once and let it copy you.
 3. **Test it:** watch a whole session on a pretend keyboard, up to 300 times faster.
 4. **Install it:** download the file made for your keyboard and follow the steps for it.
-5. **Run it:** connect, start, and check that your stop key works.
+5. **Run it:** save the script on the keyboard, then use its start and stop keys. From then on it works on any computer, without
+   the page. **Test keyboard** reads the script back from the keyboard and checks what it really types.
 
 ## Will it work with my keyboard?
 
@@ -24,7 +25,7 @@ It works with keyboards that run [QMK](https://qmk.fm), a free keyboard program.
   you before you download anything.
 
 The files are built automatically and most haven't been tried on a real keyboard. Choose your exact model, and do the
-one-minute stop test in step 5 before any long run.
+stop test in step 5 before any long run.
 
 ## Stopping
 

@@ -67,6 +67,7 @@ class Keyboard {
     await this.set(V.COMMIT, [...b16(bytes.length), ...b16(KS.crc16(bytes)), ...b32(limitS), ...crypto.getRandomValues(new Uint8Array(4)), test ? 1 : 0], 4000);
   }
   restore() { return this.room ? this.ask(SET, V.LOAD).catch(() => {}) : Promise.resolve(); }
+  async read(len) { const out = new Uint8Array(len); for (let i = 0; i < len; i += 26) { const n = Math.min(26, len - i), r = await this.ask(GET, V.READ, [...b16(i), n]); out.set(r.slice(6, 6 + n), i); } return out; } // what’s really on the keyboard
   start(delayMs) { const s = crypto.getRandomValues(new Uint8Array(4)); return this.set(V.START, [...b16(delayMs), ...s]); }
   // Sent at once, without queueing behind other requests.
   stop() { const out = new Uint8Array(32); out.set([SET, CH, V.STOP]); return this.link.send(out); }

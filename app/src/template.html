@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key Script</title><!--META-->
 <link rel="icon" href="data:,"><style>/*STYLE*/</style></head><body class="/*MODE*/">
 <div class="app">
-<header><h1>Key Script</h1><nav class="tabs" aria-label="View"><button id="tabGuide">Guide</button><button id="tabEdit">Edit</button><button id="tabSim">Simulate</button><button id="tabTest">Test keys</button></nav><span id="playNote">Preview only: nothing here types on your computer.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
+<header><h1>Key Script</h1><nav class="tabs" aria-label="View"><button id="tabGuide">Guide</button><button id="tabEdit">Edit</button><button id="tabSim">Simulate</button><button id="tabTest">Test keyboard</button></nav><span id="playNote">Preview only: nothing here types on your computer.</span><span id="conn">No keyboard connected</span><button id="demo">Try the demo</button><button id="connect" class="primary">Connect keyboard</button></header>
 <aside class="left"><div class="row between"><h2>Scripts</h2><button id="new">New</button></div><div id="scripts"></div>
 <div class="row"><button id="import">Import</button><button id="export">Export</button><button id="copyAll">Copy</button><button id="del">Delete</button></div><input type="file" id="file" accept=".json" hidden></aside>
 <main>
@@ -12,8 +12,8 @@
 <div id="steps"></div>
 <section class="prev"><div class="row between"><h2 id="prevT"></h2><span class="row"><span id="est" class="muted"></span><button id="reroll">Show another</button></span></div><svg id="strip" role="img" aria-label="Example key timing"></svg></section></div>
 <div id="testView" hidden>
-<div class="dev"><h2>Test your script on the keyboard</h2><ol id="checks"></ol><div id="checkDone" class="note good" hidden><b>Everything works.</b> Your script runs, stops and starts from the keyboard.</div>
-<div id="onKb" class="muted"></div></div>
+<div class="dev"><h2>Test your keyboard</h2><p class="muted">This page never sends a script. It reads the one on your keyboard, then watches what the keyboard really types.</p><ol id="checks"></ol><div id="checkDone" class="note good" hidden><b>Everything works.</b> Your keyboard does all this by itself, so it will do the same on any computer, without this page.</div>
+</div>
 <div class="row between"><h2>Press any key</h2><span class="row"><span id="testCount" class="muted"></span><button id="testReset">Reset</button></span></div>
 <svg id="testBoard" role="img" aria-label="Keyboard showing keys received by this computer"></svg>
 <div class="legend muted"><span><i class="lon"></i>Down now</span><span><i class="lgr"></i>Works</span><span class="dev"><i class="lsk"></i>Stop and start keys, which light up only through the checks above</span><span id="testHeld" role="status"></span></div>
@@ -42,14 +42,15 @@
 </main>
 <aside class="right"><div id="rightBody">
 <div class="grp dev"><div id="state">Not connected</div><div class="meter"><i id="bar"></i></div><div id="info" class="muted">Connect your keyboard, or try the demo.</div></div>
-<div class="grp dev"><button id="stop">STOP</button><div class="muted" id="stopHelp"></div><button id="start" class="primary">Start</button></div>
-<div class="grp"><h2>Session</h2>
+<div class="grp dev"><button id="stop">STOP</button><div class="muted" id="stopHelp"></div></div>
+<div class="grp dev sendbox"><button id="save" class="primary">Save to keyboard</button><div class="muted" id="sync"></div><button id="start">Start now</button></div>
+<div class="grp sess"><h2>Session</h2>
 <label class="sp">Stop after <span class="row"><input type="number" id="minutes" min="0.1" max="240" step="any"> min</span></label>
-<label class="sp dev">Wait before starting <span class="row"><input type="number" id="delay" min="0" max="60"> sec</span></label>
+<label class="sp dev">Wait after Start now <span class="row"><input type="number" id="delay" min="0" max="60"> sec</span></label>
 <label><input type="checkbox" id="repeat"> Repeat until time runs out</label>
 <label><input type="checkbox" id="natural"> Favor the middle, unless a step is tuned</label>
 <label><input type="checkbox" id="prime"> Use prime-number delays</label></div>
-<div class="grp"><h2>Stop and start keys</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key runs the last script you sent. It keeps working after you unplug the keyboard, unless the script is too long to save.</div></div>
+<div class="grp"><h2>Stop and start keys</h2><div class="row between"><span>Stop <kbd id="kStop">Pause</kbd></span><button id="learnStop">Change</button></div><div class="row between"><span>Start <kbd id="kStart">Scroll Lock</kbd></span><button id="learnStart">Change</button></div><div class="muted" id="keyNote"></div><div class="muted dev">The start key runs whatever is saved on the keyboard, on any computer.</div></div>
 <div id="problems" class="muted"></div><div class="muted" id="size"></div>
 <div class="grp"><h2>Your keyboard</h2><div class="row between"><span id="boardName"></span><button id="boardChange">Change</button></div></div>
 </div></aside></div>
