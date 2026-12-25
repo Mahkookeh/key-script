@@ -987,7 +987,7 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 
 // The step-by-step guide, written for someone who has never set up a keyboard before.
 const guide = (() => {
-  const box = $('stepBox'), STEPS = ['Your keyboard', 'Your script', 'Test it', 'Install it', 'Run it'], SITE = 'https://mahkookeh.github.io/key-script/';
+  const box = $('stepBox'), STEPS = ['Your keyboard', 'Your script', 'Test it', 'Install it', 'Save it'], SITE = 'https://mahkookeh.github.io/key-script/';
   const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag); for (const k in a) k.startsWith('on') ? e[k] = a[k] : k === 'text' ? e.textContent = a[k] : a[k] != null && a[k] !== false && e.setAttribute(k === 'cls' ? 'class' : k, a[k] === true ? '' : a[k]); e.append(...kids.flat().filter(x => x != null && x !== false)); return e; };
   const P = (...t) => h('p', {}, ...t), B = (text, onclick, cls) => h('button', { onclick, cls, text }), link = (text, href) => h('a', { href, target: '_blank', rel: 'noopener', text }), note = (cls, ...t) => h('div', { cls: 'note ' + cls }, ...t), steps = (...li) => h('ol', { cls: 'do' }, li.filter(Boolean).map(x => h('li', {}, ...[x].flat())));
   const picture = (list, hot, cls = 'pic') => { const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true'); for (const c of drawBoard(s, list)) if (hot != null && c.pos === hot) c.el.classList.add('hot'); return s; };
@@ -1099,9 +1099,13 @@ const guide = (() => {
   }
   const TOOLBOX = 'https://github.com/qmk/qmk_toolbox/releases/download/0.3.4/';
   const OWN_WAY = ['custom', '', 'at32-dfu', 'gd32v-dfu']; // not covered by QMK Toolbox
+  let again = false; // show the install steps although it's installed
   function four() {
     const T = h('h2', { text: 'Put it on your keyboard' });
     if (PLAY) return [T, P('This preview can’t install anything. On the full site, this step gives you the right file for your keyboard and walks you through it.'), P(link('Open the full site', SITE)), nav()];
+    if (kb && !kb.link.demo && !again) return [h('h2', { text: 'Already installed' }), note('good', h('b', { text: `Key Script is on your ${board.name}. ` }), 'You only install it once. Changing your script never needs this step again.'),
+      !kb.room && note('warn', 'This version forgets your script when you unplug the keyboard. A newer file may be able to keep it, depending on your keyboard’s memory.'),
+      P('Next, save your script on the keyboard.'), P(B('Install it again or update it', () => { again = true; paint(true); })), nav(() => { again = false; writeStore('installed', 1); go(5); }, 'Save my script to the keyboard')];
     if (board.generic) return [T, note('warn', 'We need your exact keyboard for this step. A file made for a different keyboard can stop yours from working until you fix it.'), P('Look for a name on a sticker underneath, on the box, in your order email, or on the shop’s website.'), nav(() => go(1), 'Find my keyboard')];
     if (fwFor !== board.id) loadFw(); if (!fw) return [T, P('Looking for the file for ' + board.name + '…'), nav()];
     if (fw.error) return [T, note('warn', 'Couldn’t check for your keyboard’s file. The files may still be being made, or you may be offline. Try again in a while.'), B('Try again', () => { catalog.fw = null; loadFw(); }), nav()];
@@ -1142,10 +1146,11 @@ const guide = (() => {
     return [h('h2', { text: real ? 'Put your script on the keyboard' : 'Connect your keyboard' }),
       real ? steps(['Click ', h('b', { text: 'Save to keyboard' }), ' below. The keyboard remembers it after that, even unplugged, if the script is short enough.'], ['Open a blank document, like Notepad, and press your start key', st?.startPos != null ? [' (', h('b', { text: posName(st.startPos) }), ')'] : '', '. Your keyboard starts pressing keys.'].flat(), ['Press your stop key', st?.stopPos != null ? [' (', h('b', { text: posName(st.stopPos) }), ')'] : '', '. ', h('b', { text: 'Everything should stop at once. ' }), 'If it ever doesn’t, unplug the keyboard.'].flat())
         : [P('Plug the keyboard in with its cable. Click below, choose it in the list your browser shows, and click Connect.'), h('p', {}, h('button', { cls: 'primary', id: 'gConnect', onclick: () => $('connect').click(), text: 'Connect my keyboard' })), P(h('span', { cls: 'muted', text: 'It needs Chrome or Edge on a computer. If your keyboard isn’t in the list, or it says something needs installing, go back one step.' }))],
+      real && h('div', { cls: 'right-in', id: 'runSlot' }),
       real && st?.reason === 3 && note('good', h('b', { text: 'The stop key works. ' }), 'You’re all set. On any computer, plug in the keyboard and press the start key. You don’t need this page.'),
       real && P('To check what the keyboard really does, step by step, use ', B('Test keyboard', () => show('test')), '.'),
       real && note('', 'Your keyboard runs the script by itself, so you can close this page. Don’t leave it running where random key presses could cause trouble, and check the rules first: many online games ban this.'),
-      real && h('div', { cls: 'right-in', id: 'runSlot' }), nav(real ? () => { writeStore('ran', 1); show('edit'); } : null, 'Done')];
+      nav(real ? () => { writeStore('ran', 1); show('edit'); } : null, 'Done')];
   }
 
   function paint(top) {
@@ -1161,7 +1166,7 @@ const guide = (() => {
     if ($('simView').parentNode !== simTo) simTo.append($('simView')); if ($('rightBody').parentNode !== runTo) runTo.append($('rightBody')); $('simView').hidden = !(view === 'sim' || inGuide && step === 3);
   }
   let sig = ''; // repaint step 5 only when something it shows has changed
-  function tick() { if (view !== 'guide' || step !== 5) return; const s = [!!kb, kb?.link.demo, st?.stopPos, st?.startPos, st?.reason].join(); if (s !== sig) { sig = s; paint(); } }
+  function tick() { if (view !== 'guide' || step < 4) return; const s = [!!kb, kb?.link.demo, st?.stopPos, st?.startPos, st?.reason].join(); if (s !== sig) { sig = s; paint(); } }
   return { paint, go, tick, describe };
 })();
 
