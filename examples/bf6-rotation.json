@@ -1,0 +1,130 @@
+{
+  "format": "keyscript",
+  "version": 1,
+  "scripts": [
+    {
+      "name": "B F 6 rotation",
+      "steps": [
+        {
+          "t": "press",
+          "key": "KeyB",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "KeyF",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "Digit6",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "KeyF",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "Digit6",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "KeyF",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "Digit6",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "press",
+          "key": "KeyF",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "loop",
+          "s": 60
+        },
+        {
+          "t": "press",
+          "key": "KeyF",
+          "hold": [
+            50,
+            90
+          ],
+          "gap": [
+            500,
+            900
+          ]
+        },
+        {
+          "t": "end"
+        }
+      ],
+      "minutes": 30,
+      "repeat": false,
+      "natural": true,
+      "prime": false
+    }
+  ]
+}

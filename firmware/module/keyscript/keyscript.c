@@ -9,23 +9,38 @@
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3);
 
 #define KS_CHANNEL 0x4B
-#define KS_PROTOCOL 3
+#define KS_PROTOCOL 4
 #define LEARN_MS 10000
 enum { CMD_SET = 0x07, CMD_GET = 0x08, CMD_UNKNOWN = 0xFF }; // the same numbers VIA uses
-enum { V_WRITE = 1, V_COMMIT, V_START, V_STOP, V_LEARN, V_KEYS, V_LOAD, V_INFO = 16, V_STATUS, V_READ };
+enum { V_WRITE = 1, V_COMMIT, V_START, V_STOP, V_LEARN, V_STOP_KEY, V_LOAD, V_INFO = 16, V_STATUS, V_READ };
 
 // Keys are remembered by position (row, column), so remapping can't break the stop key.
+// Each script brings its own start key. They all share one stop key.
 #define POS(r, c) (((uint16_t)(r) << 8) | (c))
 #define NONE 0xFFFF
 _Static_assert(MATRIX_ROWS <= 32 && MATRIX_COLS <= 32, "matrix too large");
 
-static uint16_t stop_pos = NONE, start_pos = NONE, swallow = NONE, learn_t;
-static uint8_t  learn; // 1 = next key becomes the stop key, 2 = the start key
+static uint16_t stop_pos = NONE, swallow = NONE, picked = NONE, learn_t;
+static bool     learn; // the next key pressed is only reported to the app, as "picked"
 static uint32_t seed;
 
-// Room for a script in permanent memory, after the keys (4 bytes) and its length, check and time limit (6 bytes).
-#define SAVE_MAX (EECONFIG_MODULE_KEYSCRIPT_DATA_SIZE > 10 ? EECONFIG_MODULE_KEYSCRIPT_DATA_SIZE - 10 : 0)
-static bool saved; // the script in memory is also the one kept for the next plug-in
+// Permanent memory for the scripts: their length and check (4 bytes), then the library itself.
+#ifdef KS_TAIL
+#    include "eeprom.h"
+#    ifndef DYNAMIC_KEYMAP_EEPROM_MAX_ADDR
+#        define DYNAMIC_KEYMAP_EEPROM_MAX_ADDR (TOTAL_EEPROM_BYTE_COUNT - 1)
+#    endif
+#    define STORE_SIZE (KS_TAIL)
+#    define STORE_AT(o) ((void *)(uintptr_t)(DYNAMIC_KEYMAP_EEPROM_MAX_ADDR + 1 - (KS_TAIL) + (o)))
+static void store_read(void *p, uint16_t o, uint16_t n) { eeprom_read_block(p, STORE_AT(o), n); }
+static void store_write(const void *p, uint16_t o, uint16_t n) { eeprom_update_block(p, STORE_AT(o), n); }
+#else
+#    define STORE_SIZE (EECONFIG_MODULE_KEYSCRIPT_DATA_SIZE - 4)
+static void store_read(void *p, uint16_t o, uint16_t n) { eeconfig_read_keyscript_datablock(p, 4 + o, n); }
+static void store_write(const void *p, uint16_t o, uint16_t n) { eeconfig_update_keyscript_datablock(p, 4 + o, n); }
+#endif
+#define SAVE_MAX (STORE_SIZE > 4 ? STORE_SIZE - 4 : 0)
+static bool saved; // the scripts in memory are also the ones kept for the next plug-in
 
 static uint16_t g16(const uint8_t *p) { return ((uint16_t)p[0] << 8) | p[1]; }
 static uint32_t g32(const uint8_t *p) { return ((uint32_t)g16(p) << 16) | g16(p + 2); }
@@ -34,82 +49,65 @@ static void     p32(uint8_t *p, uint32_t v) { p16(p, v >> 16); p16(p + 2, v); }
 
 static bool pos_ok(uint16_t p) { return (p >> 8) < MATRIX_ROWS && (p & 0xFF) < MATRIX_COLS; }
 
-// Saved as: 0x5C, then 10 bits per key (0x3FF = none), then a 4-bit check.
-static uint16_t pack(uint16_t p) { return p == NONE ? 0x3FF : ((p >> 8) << 5) | (p & 31); }
-static uint16_t unpack(uint16_t v) { return v == 0x3FF ? NONE : POS(v >> 5, v & 31); }
-static uint8_t  check(uint32_t v) {
-    uint8_t c = 0xA;
-    for (uint8_t i = 0; i < 28; i += 4) c ^= (v >> i) & 15;
-    return c;
+// Saved as: 0x5D, the position, then a check byte.
+static void save_stop(void) {
+    uint8_t b[4] = {0x5D, stop_pos >> 8, stop_pos, 0};
+    b[3]         = b[0] ^ b[1] ^ (uint8_t)(b[2] * 7) ^ 0xA5;
+    eeconfig_update_keyscript_datablock(b, 0, 4);
 }
-static void save_keys(void) {
-    uint32_t v = 0x5CUL | ((uint32_t)pack(stop_pos) << 8) | ((uint32_t)pack(start_pos) << 18);
-    v |= (uint32_t)check(v) << 28;
-    eeconfig_update_keyscript_datablock(&v, 0, 4);
-}
-static void load_keys(void) {
-    uint32_t v = 0;
-    eeconfig_read_keyscript_datablock(&v, 0, 4);
-    if ((v & 0xFF) == 0x5C && (v >> 28) == check(v & 0x0FFFFFFF)) {
-        uint16_t a = unpack((v >> 8) & 0x3FF), b = unpack((v >> 18) & 0x3FF);
-        if ((a == NONE || pos_ok(a)) && (b == NONE || pos_ok(b)) && (a != b || a == NONE)) {
-            stop_pos  = a;
-            start_pos = b;
-            return;
-        }
+static void load_stop(void) {
+    uint8_t b[4] = {0};
+    eeconfig_read_keyscript_datablock(b, 0, 4);
+    if (b[0] == 0x5D && b[3] == (uint8_t)(b[0] ^ b[1] ^ (uint8_t)(b[2] * 7) ^ 0xA5) && pos_ok(g16(b + 1))) {
+        stop_pos = g16(b + 1);
+        return;
     }
-    // First run: use Pause and Scroll Lock if this keyboard has them. Otherwise the app asks.
-    for (uint8_t r = 0; r < MATRIX_ROWS; r++) {
-        for (uint8_t c = 0; c < MATRIX_COLS; c++) {
-            uint16_t k = keymap_key_to_keycode(0, (keypos_t){.row = r, .col = c});
-            if (k == KC_PAUSE && stop_pos == NONE) stop_pos = POS(r, c);
-            if (k == KC_SCROLL_LOCK && start_pos == NONE) start_pos = POS(r, c);
-        }
-    }
-    if (stop_pos != NONE) save_keys(); // so moving Pause or Scroll Lock in VIA later doesn't lose them
+    // First run: use Pause if this keyboard has it. Otherwise the app asks.
+    for (uint8_t r = 0; r < MATRIX_ROWS && stop_pos == NONE; r++)
+        for (uint8_t c = 0; c < MATRIX_COLS && stop_pos == NONE; c++)
+            if (keymap_key_to_keycode(0, (keypos_t){.row = r, .col = c}) == KC_PAUSE) stop_pos = POS(r, c);
+    if (stop_pos != NONE) save_stop(); // so moving Pause in VIA later doesn't lose it
 }
 
-// Keeps the script for the next time the keyboard is plugged in. One that doesn't fit clears the old one,
-// so the start key never runs something you replaced.
-static void save_script(void) {
+// Keeps the scripts for the next time the keyboard is plugged in. If they don't fit, the old ones are cleared,
+// so a start key never runs something you replaced.
+static void save_scripts(void) {
     if (SAVE_MAX == 0) return;
-    uint8_t  b[16] = {0};
-    uint16_t len   = ks.len;
-    saved          = len <= SAVE_MAX;
+    uint8_t b[16] = {0};
+    saved         = ks.len <= SAVE_MAX;
     if (saved) {
-        for (uint16_t i = 0; i < len; i += sizeof b) {
-            uint8_t n = len - i < sizeof b ? len - i : sizeof b;
+        for (uint16_t i = 0; i < ks.len; i += sizeof b) {
+            uint8_t n = ks.len - i < sizeof b ? ks.len - i : sizeof b;
             ks_read(i, b, n);
-            eeconfig_update_keyscript_datablock(b, 10 + i, n);
+            store_write(b, 4 + i, n);
         }
-        p16(b, len);
+        p16(b, ks.len);
         p16(b + 2, ks.crc);
-        p16(b + 4, ks.limit_ms / 1000);
     }
-    eeconfig_update_keyscript_datablock(b, 4, 6);
+    store_write(b, 0, 4);
 }
-// Only makes the script ready. It never runs until the start key is pressed.
-static uint8_t load_script(void) {
+// Only makes the scripts ready. They never run until a start key is pressed.
+static uint8_t load_scripts(void) {
     if (SAVE_MAX == 0) return KS_E_EMPTY;
     if (ks_active()) return KS_E_BUSY;
-    uint8_t h[6], b[16];
-    eeconfig_read_keyscript_datablock(h, 4, 6);
+    uint8_t h[4], b[16];
+    store_read(h, 0, 4);
     uint16_t len = g16(h);
     if (len == 0 || len > SAVE_MAX) return KS_E_EMPTY;
     for (uint16_t i = 0; i < len; i += sizeof b) {
         uint8_t n = len - i < sizeof b ? len - i : sizeof b;
-        eeconfig_read_keyscript_datablock(b, 10 + i, n);
+        store_read(b, 4 + i, n);
         if (ks_write(i, b, n)) return KS_E_RANGE;
     }
-    uint8_t r = ks_commit(len, g16(h + 2), g16(h + 4));
+    uint8_t r = ks_commit(len, g16(h + 2));
     saved     = r == KS_OK;
     return r;
 }
 
 void keyboard_post_init_keyscript(void) {
     keyboard_post_init_keyscript_kb();
-    load_keys();
-    load_script();
+    load_stop();
+    load_scripts();
 }
 
 void ks_key(uint8_t kc, bool down) {
@@ -123,14 +121,14 @@ void ks_all_released(uint8_t reason) {
     if (reason != KS_R_FINISHED) clear_keyboard();
 }
 
-static uint8_t start(uint16_t delay_ms, uint32_t s) {
+static uint8_t start(uint8_t slot, uint16_t delay_ms, uint32_t s) {
     // Never run without a stop key that is known to exist.
-    return stop_pos == NONE ? KS_E_NO_STOP_KEY : ks_start(timer_read32(), delay_ms, s);
+    return stop_pos == NONE ? KS_E_NO_STOP_KEY : ks_start(slot, timer_read32(), delay_ms, s);
 }
 
 void housekeeping_task_keyscript(void) {
     housekeeping_task_keyscript_kb();
-    if (learn && timer_elapsed(learn_t) > LEARN_MS) learn = 0;
+    if (learn && timer_elapsed(learn_t) > LEARN_MS) learn = false;
     if (ks_active() && usb_device_state_get_configure_state() != USB_DEVICE_STATE_CONFIGURED) ks_stop(KS_R_USB);
     ks_tick(timer_read32());
 }
@@ -151,21 +149,24 @@ bool pre_process_record_keyscript(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
     if (learn && down) {
-        if (learn == 1 && pos != start_pos) stop_pos = pos;
-        if (learn == 2 && pos != stop_pos) start_pos = pos;
-        learn   = 0;
+        learn   = false;
+        picked  = pos;
         swallow = pos;
-        save_keys();
         return false;
     }
     if (pos == stop_pos) { // does nothing else, ever
         if (down) ks_stop(KS_R_STOP_KEY);
         return false;
     }
-    if (pos == start_pos && down && ks.state != KS_EMPTY) {
+    for (uint8_t i = 0; down && ks.state != KS_EMPTY && i < ks.count; i++) {
+        if (pos != ks_start_key(i)) continue;
         swallow = pos;
-        seed    = (seed ^ timer_read32()) * 2654435761UL + 1;
-        start(0, seed);
+        if (ks_active()) {
+            if (ks.slot == i) return false; // already running
+            ks_stop(KS_R_SWITCH);           // one script at a time: change over to this one
+        }
+        seed = (seed ^ timer_read32()) * 2654435761UL + 1;
+        start(i, 0, seed);
         return false;
     }
     // Keyboard macros freeze the keyboard while they play, and the stop key with it.
@@ -185,41 +186,38 @@ static void ks_command(uint8_t *data, uint8_t length) {
             case V_WRITE:
                 d[0] = d[2] <= 26 ? ks_write(g16(d), d + 3, d[2]) : KS_E_RANGE;
                 return;
-            case V_COMMIT:
-                seed ^= g32(d + 8);
-                d[0]  = ks_commit(g16(d), g16(d + 2), g32(d + 4));
+            case V_COMMIT: // length, check, some randomness
+                seed ^= g32(d + 4);
+                d[0]  = ks_commit(g16(d), g16(d + 2));
                 saved = false;
-                if (d[0] == KS_OK && d[12] != 1) save_script(); // 1 = just a test, keep the saved script
+                if (d[0] == KS_OK) save_scripts();
                 return;
-            case V_START:
-                learn = 0;
-                d[0]  = start(g16(d), g32(d + 2));
+            case V_START: // which script, delay, random seed
+                learn = false;
+                d[0]  = start(d[0], g16(d + 1), g32(d + 3));
                 return;
             case V_STOP:
                 ks_stop(KS_R_APP);
                 d[0] = KS_OK;
                 return;
-            case V_LEARN:
-                if (!ks_active()) {
-                    learn   = d[0] <= 2 ? d[0] : 0;
-                    learn_t = timer_read();
-                }
-                d[0] = KS_OK;
+            case V_LEARN: // 1 = report the next key pressed, 0 = never mind
+                learn   = d[0] == 1 && !ks_active();
+                picked  = NONE;
+                learn_t = timer_read();
+                d[0]    = KS_OK;
                 return;
-            case V_LOAD: // go back to the saved script
-                d[0] = load_script();
+            case V_LOAD: // go back to the saved scripts
+                d[0] = load_scripts();
                 return;
-            case V_KEYS: { // stop and start key chosen in the app
-                uint16_t a = g16(d), b = g16(d + 2);
+            case V_STOP_KEY: {
+                uint16_t p = g16(d);
                 if (ks_active()) {
                     d[0] = KS_E_BUSY;
-                } else if (a == b || !pos_ok(a) || !(b == NONE || pos_ok(b))) {
+                } else if (!pos_ok(p)) {
                     d[0] = KS_E_RANGE;
                 } else {
-                    stop_pos  = a;
-                    start_pos = b;
-                    learn     = 0;
-                    save_keys();
+                    stop_pos = p;
+                    save_stop();
                     d[0] = KS_OK;
                 }
                 return;
@@ -244,9 +242,11 @@ static void ks_command(uint8_t *data, uint8_t length) {
                 p16(d + 14, ks.len);
                 p16(d + 16, ks.crc);
                 p16(d + 18, stop_pos);
-                p16(d + 20, start_pos);
+                p16(d + 20, picked);
                 d[22] = learn;
-                d[23] = saved && ks.state != KS_EMPTY;
+                d[23] = saved;
+                d[24] = ks.slot;
+                d[25] = ks.count;
                 return;
             case V_READ:
                 if (d[2] > 26) d[2] = 26;

@@ -1,14 +1,14 @@
-// The Simulate view: plays a whole session at high speed with the same engine as the keyboard.
+// Try it: plays a whole session at high speed with the same engine as the keyboard.
 const sim = (() => {
   const g = id => document.getElementById(id), name = u => KS.byUsage.get(u)[2], sec = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
   const clock = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   let run = null, holds = [], t = 0, prev = 0, playing = false, speed = 60, raf = 0, last = 0, key = 0, limit = 0, stopped = false, caps = [];
   const NS = 'http://www.w3.org/2000/svg', el = (n, a, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; parent.append(e); return e; };
 
-  const redraw = () => { caps = drawBoard(g('board'), board.keys, pos => { if (pos === keys.stop) stopNow(); if (pos === keys.start) startKey(); }); }; redraw();
-  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === keys.start; c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; c.text.setAttribute('font-size', Math.min(13, c.room / Math.max(1, c.text.textContent.length) * (c.stop || go ? 1.4 : 1.55)).toFixed(1)); } hint(); }
+  const redraw = () => { caps = drawBoard(g('board'), board.keys, pos => { if (pos === keys.stop) stopNow(); if (pos === startOf(cur)) startKey(); }); }; redraw();
+  function setStop() { for (const c of caps) { c.stop = c.pos === keys.stop; c.el.classList.toggle('stop', c.stop); const go = c.pos === startOf(cur); c.el.classList.toggle('start', go); c.text.textContent = c.stop ? 'STOP' : go ? 'START' : c.cap; c.text.setAttribute('font-size', Math.min(13, c.room / Math.max(1, c.text.textContent.length) * (c.stop || go ? 1.4 : 1.55)).toFixed(1)); } hint(); }
   const posLabel = posName;
-  function hint() { if (t === 0 && !playing) g('simMsg').textContent = keys.stop == null ? 'Click Start, then Stop. You can choose stop and start keys under “Stop and start keys”.' : `Press ${keys.start == null ? 'the Start button' : posLabel(keys.start)} to start and ${posLabel(keys.stop)} to stop, or click the colored keys on the keyboard above.`; }
+  function hint() { if (t === 0 && !playing) g('simMsg').textContent = keys.stop == null ? 'Click Start, then Stop. This keyboard has no stop key yet. Choose one under My keyboard.' : `Press ${startOf(cur) == null ? 'the Start button' : posLabel(startOf(cur))} to start and ${posLabel(keys.stop)} to stop, or click the colored keys on the keyboard above.`; }
   for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }
   const marks = () => { for (const b of g('speeds').children) { b.classList.toggle('on', +b.dataset.s === speed); b.setAttribute('aria-pressed', +b.dataset.s === speed); } };
 
@@ -53,9 +53,9 @@ const sim = (() => {
     // Windows sends a made-up Left Ctrl just before AltGr.
     if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && mine.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { mine.delete('ControlLeft'); seenMine.delete(0xE0); if (/^You pressed Left Ctrl\.$/.test(g('log').firstChild?.children[1].textContent)) g('log').firstChild.remove(); }
     const k = KS.byCode.get(e.code), p = codePos(e.code); if (!k) { log('y', `You pressed ${e.key || 'a key'}. This page can’t show that key.`); return; }
-    mine.set(e.code, { u: k[1], at: performance.now(), special: p != null && (p === keys.stop || p === keys.start) });
+    mine.set(e.code, { u: k[1], at: performance.now(), special: p != null && (p === keys.stop || p === startOf(cur)) });
     if (p != null && p === keys.stop) { log('y', running() ? 'You pressed the stop key. Everything stops and every key is released.' : 'You pressed the stop key. Nothing is running, so nothing happens.'); stopNow(); light(); return; }
-    if (p != null && p === keys.start) { log('y', playing ? 'You pressed the start key. The script is already running, so nothing happens.' : 'You pressed the start key. The script runs in real time.'); if (!playing) { speed = 1; marks(); startKey(); } light(); return; }
+    if (p != null && p === startOf(cur)) { log('y', playing ? 'You pressed the start key. The script is already running, so nothing happens.' : 'You pressed the start key. The script runs in real time.'); if (!playing) { speed = 1; marks(); startKey(); } light(); return; }
     const shared = scriptDown.has(k[1]) && !broken.has(k[1]); broken.delete(k[1]); seenMine.add(k[1]);
     log('y', `You pressed ${combo(k[1])}.` + (shared ? ' The script is already holding it. When you let go, it’s released for the script too.' : p == null ? ' It isn’t on this drawing, so nothing lights up.' : '')); type(k[1], e.key, true); light();
   });

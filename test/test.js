@@ -27,7 +27,7 @@ test('holds and gaps stay in range, vary, and are prime when asked', () => {
   r.ev.slice(0, -2).forEach((e, i, a) => { if (i) (e[2] ? gap : hold).push(e[0] - a[i - 1][0]); });
   for (const [v, lo, hi] of [[hold, 70, 130], [gap, 400, 900]]) { assert(v.every(x => x >= lo && x <= hi && KS.isPrime(x)), 'range/prime'); assert(new Set(v).size > 8); }
 });
-const altgr = JSON.parse(require('fs').readFileSync(path.join(__dirname, '../altgr-hold.json'))).scripts[0];
+const altgr = JSON.parse(require('fs').readFileSync(path.join(__dirname, '../examples/altgr-hold.json'))).scripts[0];
 test('leaning a range matches the firmware, in both directions', () => {
   for (const l of [-31, -10, -1, 1, 6, 13, 31]) for (const prime of [false, true]) { const b = KS.encode(S([{ ...P('KeyA', [70, 900], [400, 9000]), holdLean: l, gapLean: -l }], { prime })).bytes, r = run(b, 600, 77), j = KS.simulate(b, 600000, 77); assert.deepEqual(j.events.map(e => [e[0], e[1], +e[2]]), r.ev); }
 });
@@ -60,7 +60,22 @@ test('checker catches mistakes', () => {
   const e = s => KS.check(s).filter(p => !p.warn).length;
   assert.equal(e(session), 0); assert(e(S([]))); assert(e(S([end]))); assert(e(S([{ t: 'loop', n: [1, 2] }]))); assert(e(S([P('KeyA', [90, 70], [1, 2])])));
   assert(e(S([{ t: 'down', key: 'KeyA' }, { t: 'up', key: 'KeyA' }]))); assert(e(S([{ t: 'chance', p: 5 }, P('KeyA', [9, 9], [9, 9]), end]))); assert(e(S([P('KeyA', [9, 9], [9, 9])], { minutes: 0 })));
-  assert(KS.encode(S(Array.from({ length: 200 }, () => P('KeyA', [9, 9], [9, 9])))).tooBig);
+  assert(KS.encode(S(Array.from({ length: 600 }, () => P('KeyA', [9, 9], [9, 9])))).tooBig);
+});
+test('repeats for a set time, and reads scripts back from the keyboard', () => {
+  const buff = S([P('KeyB', [50, 90], [500, 900]), ...[1, 2, 3].flatMap(() => [P('KeyF', [50, 90], [500, 900]), P('Digit6', [50, 90], [500, 900])]), P('KeyF', [50, 90], [500, 900]), { t: 'loop', s: 60 }, P('KeyF', [50, 90], [500, 900]), end], { repeat: false }), b = KS.encode(buff).bytes;
+  for (const seed of [1, 7, 4294967295]) {
+    const r = run(b, 1800, seed), j = KS.simulate(b, 1800000, seed), d = r.ev.filter(e => e[2]); assert.deepEqual(j.events.map(e => [e[0], e[1], +e[2]]), r.ev); assert.equal(r.end[0], 1); balanced(r.ev);
+    assert.deepEqual(d.slice(0, 9).map(e => KS.byUsage.get(e[1])[2]).join(''), 'BF6F6F6FF'); assert(d.slice(8).every(e => e[1] === 9)); const t = r.end[1] - d[8][0]; assert(t >= 60000 && t < 61000, t);
+  }
+  assert(b.length < 40); console.log(`      B F 6 F 6 F 6 F, then F for 60 s: ${b.length} bytes`);
+  for (const s of [buff, session, altgr, S([{ t: 'wait', ms: [5, 9], lean: -4 }, P('KeyA', [1, 2], [3, 4])], { prime: true })]) { const { steps, repeat, natural, prime } = KS.decode(KS.encode(s).bytes); assert.deepEqual(KS.encode({ steps, repeat, natural, prime }).bytes, KS.encode(s).bytes); assert.equal(steps.length, s.steps.length); }
+});
+test('a keyboard’s set of scripts packs and unpacks, shortening names to fit', () => {
+  const a = { pos: 15, limit: 1800, bytes: KS.encode(altgr).bytes, name: 'AltGr hold' }, b = { pos: null, limit: 60, bytes: KS.encode(session).bytes, name: 'Señal ñandú con nombre larguísimo' };
+  const p = KS.pack([a, b]), u = KS.unpack(p); assert.deepEqual([u[0], u[1].bytes, u[1].pos], [a, b.bytes, null]); assert(b.name.startsWith(u[1].name) && u[1].name.length > 15);
+  const bare = KS.unpack(KS.pack([a, b], 0)); assert.equal(bare[0].name, ''); assert.deepEqual(bare[1].bytes, b.bytes); const min = KS.pack([a, b], 0).length; for (let r = min; r < min + 40; r++) { const q = KS.pack([a, b], r); assert(q.length <= r); assert(b.name.startsWith(KS.unpack(q)[1].name)); }
+  assert.deepEqual(KS.unpack(KS.pack([])), []); assert.equal(KS.pack([]).length, 1);
 });
 test('recording becomes steps, including overlaps and unreleased keys', () => {
   const s = KS.fromRecording([[0, 'KeyA', true], [100, 'KeyA', false], [300, 'ShiftLeft', true], [350, 'KeyB', true], [420, 'KeyB', false], [500, 'ShiftLeft', false], [600, 'KeyC', true]], 10);

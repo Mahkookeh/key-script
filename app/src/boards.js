@@ -1,5 +1,4 @@
-// Which keyboard is in use, how to draw it, and which keys start and stop.
-const PLAY = document.body.classList.contains('play');
+// Which keyboard is in use, how to draw it, and which key stops everything.
 const REPO = 'Mahkookeh/key-script', RAW = `https://raw.githubusercontent.com/${REPO}/`;
 const SIZES = { 100: ['Full size (100%)', 'Letters, arrows and a number pad on the right'], 96: ['Compact full size (96%)', 'A number pad, but everything squeezed together'], tkl: ['Tenkeyless (80%)', 'No number pad, with arrows in their own group'], 75: ['75%', 'A top row of F-keys, with arrows squeezed in'], 65: ['65%', 'Arrow keys, but no top row of F-keys'], 60: ['60%', 'No arrow keys and no F-keys'], 40: ['40% and smaller', 'Letters only, no number row'], split: ['Split', 'Two separate halves'], pad: ['Number pad or macro pad', 'A small extra pad'] };
 const SIZE_ORDER = ['100', '96', 'tkl', '75', '65', '60', '40', 'split', 'pad'];
@@ -10,18 +9,15 @@ const capOf = u => u === -1 ? 'Fn' : !u ? '' : CAPS[u] ?? KS.byUsage.get(u)?.[2]
 const makeKeys = rows => rows.map(([x, y, w, h, pos, u, r = 0, rx = 0, ry = 0]) => ({ x, y, w, h, pos, u, r, rx, ry }));
 const genericBoard = size => ({ id: 'size:' + size, name: SIZES[size][0] + ' keyboard', size, generic: true, keys: makeKeys(GENERIC[size]) });
 
-let board = genericBoard('tkl'), keys = { stop: null, start: null, pending: false };
+let board = genericBoard('tkl'), keys = { stop: null, chosen: false };
 const labelOf = k => k.u > 0 ? KS.byUsage.get(k.u)?.[2] : k.u === -1 ? 'Fn' : null;
 function posName(p) { if (p == null) return 'Not set'; const k = board.keys.find(k => k.pos === p); return k && labelOf(k) || `Key at row ${(p >> 8) + 1}, column ${(p & 255) + 1}`; }
 const codePos = code => { const k = KS.byCode.get(code); return k && board.keys.find(b => b.u === k[1])?.pos; };
 function useBoard(b) {
   const old = board, was = keys, at = u => b.keys.find(k => k.u === u)?.pos ?? null, same = p => { const k = old.keys.find(k => k.pos === p); return k && k.u > 0 ? at(k.u) : null; };
   board = b; const saved = readStore('keys3', {})[b.id];
-  if (saved) keys = saved;
-  else { // carry over a choice made on another drawing, else use Pause and Scroll Lock if this keyboard has them
-    let stop = was.chosen ? same(was.stop) : null, start = was.chosen ? same(was.start) : null; stop ??= at(0x48); start ??= at(0x47); if (start === stop) start = null;
-    keys = { stop, start, pending: !!was.chosen && !b.generic, chosen: !!was.chosen };
-  }
+  if (saved && 'stop' in saved) keys = { stop: saved.stop, chosen: true };
+  else { const stop = (was.chosen ? same(was.stop) : null) ?? at(0x48); keys = { stop, chosen: was.chosen && stop != null }; } // Pause, if this keyboard has one
   writeStore('board', b.generic ? { size: b.size } : { ...b });
 }
 { const s = readStore('board', null); try { useBoard(s?.keys ? s : genericBoard(SIZES[s?.size] ? s.size : 'tkl')); } catch { useBoard(genericBoard('tkl')); } }

@@ -1,6 +1,5 @@
-// node app/build.js — builds index.html (the app) and playground.html (preview without a keyboard) from src/
-const fs = require('fs'), p = require('path'), r = f => fs.readFileSync(p.join(__dirname, 'src', f), 'utf8');
-const js = ['codec.js', 'generic.js', 'boards.js', 'device.js', 'sim.js', 'tester.js', 'ui.js', 'guide.js'].map(r).join('\n');
-const meta = '<meta name="claude:search" content="A step-by-step guide and simulator for keyboard macros. Pick a QMK keyboard of any size, make a script of randomized key presses, and play a whole session at up to 300 times speed on a drawing of the keyboard, with press counts and a stop key. Dark tool-style page.">';
-for (const [file, mode, title] of [['index.html', '', 'Key Script'], ['playground.html', 'play', 'Key Script playground']])
-  fs.writeFileSync(p.join(__dirname, '..', file), r('template.html').replace('<title>Key Script</title><!--META-->', `<title>${title}</title>${mode ? meta : ''}`).replace('/*MODE*/', mode).replace('/*STYLE*/', () => r('style.css')).replace('/*SCRIPT*/', () => js));
+// node app/build.js: builds index.html from app/src/. There are no other build steps.
+const fs = require('fs'), p = require('path'), at = (...f) => p.join(__dirname, ...f), src = f => fs.readFileSync(at('src', f), 'utf8');
+const examples = ['altgr-hold.json', 'bf6-rotation.json'].flatMap(f => JSON.parse(fs.readFileSync(at('..', 'examples', f), 'utf8')).scripts);
+const js = ['codec.js', 'generic.js', 'boards.js', 'words.js', 'device.js', 'sim.js', 'mykb.js', 'ui.js', 'setup.js'].map(src).join('\n').replace('/*EXAMPLES*/', () => JSON.stringify(examples));
+fs.writeFileSync(at('..', 'index.html'), src('template.html').replace('/*STYLE*/', () => src('style.css')).replace('/*SCRIPT*/', () => js + '\nstart();'));

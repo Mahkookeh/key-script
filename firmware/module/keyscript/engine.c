@@ -5,16 +5,20 @@
 ks_status_t ks;
 
 static uint8_t  buf[KS_BUF_SIZE];
+static const uint8_t *code = buf; // the script being checked or run
 static uint8_t  held[KS_MAX_HELD], n_held;
 static uint16_t pc;
 static uint32_t rng, t_start, t_next, t_key, t_ref, t_last; // t_ref: when the last key event or wait ended
 static bool     waiting;
-static uint8_t  depth;
+static uint8_t  depth, phase; // phase: how far a KS_PRESS has got
 static struct {
-    uint16_t body, left; // left = 0 means forever
+    uint16_t body;
+    uint32_t left;  // repeats left (0 = forever), or when to stop repeating
+    bool     timed;
 } stack[KS_MAX_DEPTH];
 
-static uint16_t rd16(uint16_t p) { return ((uint16_t)buf[p] << 8) | buf[p + 1]; }
+static uint16_t be16(const uint8_t *p) { return ((uint16_t)p[0] << 8) | p[1]; }
+static uint16_t rd16(uint16_t p) { return be16(code + p); }
 
 static uint32_t rnd(void) {
     rng ^= rng << 13;
@@ -75,7 +79,7 @@ static bool key_ok(uint8_t k) { return (k >= 0x04 && k <= 0xA4) || (k >= 0xE0 &&
 // Check every byte before the script is allowed to run.
 static bool valid(uint16_t len) {
     if (len < 2) return false;
-    uint8_t  nt = buf[0];
+    uint8_t  nt = code[0];
     uint16_t p  = 1 + (uint16_t)nt * 5;
     if (nt > KS_MAX_TIMES || p >= len) return false;
     for (uint8_t i = 0; i < nt; i++)
@@ -83,18 +87,23 @@ static bool valid(uint16_t len) {
     uint16_t skip[KS_MAX_DEPTH]; // 0 = loop, otherwise where a chance block must end
     uint8_t  d = 0;
     while (p < len) {
-        uint8_t  op   = buf[p];
-        uint8_t  size = op == KS_LOOP ? 5 : op == KS_CHANCE ? 4 : (op == KS_DOWN || op == KS_UP || op == KS_WAIT) ? 2 : 1;
+        uint8_t  op   = code[p];
+        uint8_t  size = op == KS_LOOP ? 5 : op == KS_CHANCE ? 4 : op == KS_FOR ? 3 : (op == KS_DOWN || op == KS_UP || op == KS_WAIT || op >= KS_PRESS) ? 2 : 1;
         if (p + size > len) return false;
+        if (op >= KS_PRESS) {
+            if (((op >> 4) & 7) >= nt || (op & 15) >= nt || !key_ok(code[p + 1])) return false;
+            p += size;
+            continue;
+        }
         switch (op) {
             case KS_END:
                 return d == 0 && p + 1 == len;
             case KS_DOWN:
             case KS_UP:
-                if (!key_ok(buf[p + 1])) return false;
+                if (!key_ok(code[p + 1])) return false;
                 break;
             case KS_WAIT:
-                if (buf[p + 1] >= nt) return false;
+                if (code[p + 1] >= nt) return false;
                 break;
             case KS_LOOP: {
                 uint16_t lo = rd16(p + 1), hi = rd16(p + 3);
@@ -102,8 +111,14 @@ static bool valid(uint16_t len) {
                 skip[d++] = 0;
                 break;
             }
+            case KS_FOR:
+                if (rd16(p + 1) == 0) return false; // fall through
+            case KS_FOREVER:
+                if (d == KS_MAX_DEPTH) return false;
+                skip[d++] = 0;
+                break;
             case KS_CHANCE:
-                if (d == KS_MAX_DEPTH || buf[p + 1] > 100 || rd16(p + 2) <= p) return false;
+                if (d == KS_MAX_DEPTH || code[p + 1] > 100 || rd16(p + 2) <= p) return false;
                 skip[d++] = rd16(p + 2);
                 break;
             case KS_LOOP_END:
@@ -135,29 +150,54 @@ void ks_read(uint16_t off, uint8_t *data, uint8_t len) {
     }
 }
 
-uint8_t ks_commit(uint16_t len, uint16_t crc, uint32_t limit_s) {
+// Where a script starts and how long it is. Only call this once the library's length has been checked.
+static uint16_t locate(uint8_t slot, uint16_t *len) {
+    uint16_t at = 1 + (uint16_t)buf[0] * 6;
+    for (uint8_t i = 0; i < slot; i++) at += be16(buf + 5 + i * 6);
+    *len = be16(buf + 5 + slot * 6);
+    return at;
+}
+
+uint16_t ks_start_key(uint8_t slot) { return slot < ks.count ? be16(buf + 1 + slot * 6) : KS_NO_KEY; }
+
+// Check the whole library before any of it may run.
+uint8_t ks_commit(uint16_t len, uint16_t crc) {
     if (ks_active()) return KS_E_BUSY;
     ks.state = KS_EMPTY;
-    if (len > KS_BUF_SIZE || limit_s == 0) return KS_E_RANGE;
+    ks.count = 0;
+    if (len == 0 || len > KS_BUF_SIZE) return KS_E_RANGE;
     if (ks_crc16(buf, len) != crc) return KS_E_CRC;
-    if (!valid(len)) return KS_E_SCRIPT;
-    if (limit_s > KS_MAX_LIMIT_S) limit_s = KS_MAX_LIMIT_S;
-    ks.limit_ms = limit_s * 1000UL;
-    ks.len      = len;
-    ks.crc      = crc;
-    ks.reason   = KS_R_NONE;
-    ks.elapsed_ms = ks.presses = 0;
-    ks.state    = KS_READY;
+    uint8_t n = buf[0];
+    if (n > KS_MAX_SCRIPTS || 1 + n * 6 > len) return KS_E_SCRIPT;
+    for (uint8_t i = 0; i < n; i++) {
+        uint16_t size, at = locate(i, &size), key = be16(buf + 1 + i * 6), limit = be16(buf + 3 + i * 6);
+        if (at > len || size > len - at || limit == 0 || limit > KS_MAX_LIMIT_S) return KS_E_SCRIPT;
+        for (uint8_t j = 0; j < i; j++)
+            if (key != KS_NO_KEY && key == be16(buf + 1 + j * 6)) return KS_E_SCRIPT; // two scripts on one key
+        code = buf + at;
+        if (!valid(size)) return KS_E_SCRIPT;
+    }
+    ks.len        = len;
+    ks.crc        = crc;
+    ks.count      = n;
+    ks.slot       = 0;
+    ks.reason     = KS_R_NONE;
+    ks.limit_ms = ks.elapsed_ms = ks.presses = 0;
+    ks.state    = n ? KS_READY : KS_EMPTY;
     return KS_OK;
 }
 
-uint8_t ks_start(uint32_t now, uint16_t delay_ms, uint32_t seed) {
+uint8_t ks_start(uint8_t slot, uint32_t now, uint16_t delay_ms, uint32_t seed) {
     if (ks_active()) return KS_E_BUSY;
-    if (ks.state != KS_READY) return KS_E_EMPTY;
+    if (ks.state != KS_READY || slot >= ks.count) return KS_E_EMPTY;
+    uint16_t len;
+    code        = buf + locate(slot, &len);
+    ks.slot     = slot;
+    ks.limit_ms = be16(buf + 3 + slot * 6) * 1000UL;
     rng = seed ? seed : 0x1234567;
-    pc  = 1 + (uint16_t)buf[0] * 5;
-    depth = n_held = 0;
-    waiting        = false;
+    pc  = 1 + (uint16_t)code[0] * 5;
+    depth = phase = n_held = 0;
+    waiting       = false;
     ks.elapsed_ms = ks.presses = 0;
     ks.reason = KS_R_NONE;
     t_start   = now + delay_ms;
@@ -193,6 +233,23 @@ static bool set_key(uint8_t k, bool down) {
     return true;
 }
 
+static void wait_for(uint8_t time) {
+    uint16_t t = 1 + (uint16_t)time * 5;
+    t_next     = t_ref + pick(rd16(t), rd16(t + 2), code[t + 4]);
+    waiting    = true;
+}
+
+// Presses or lets go of a key. False if it's too soon after the last one, or if that ended the script.
+static bool key_event(uint32_t now, uint8_t k, bool down) {
+    if (now - t_key < KS_MIN_KEY_GAP) return false;
+    if (!set_key(k, down)) {
+        ks_stop(KS_R_FAULT);
+        return false;
+    }
+    t_key = t_ref = now;
+    return true;
+}
+
 void ks_tick(uint32_t now) {
     // The keyboard was asleep or stuck: stop instead of carrying on afterwards.
     uint32_t gap = now - t_last;
@@ -219,34 +276,45 @@ void ks_tick(uint32_t now) {
     }
     // At most one key event per call, so the keyboard always stays responsive.
     for (uint8_t budget = 16; budget; budget--) {
-        uint8_t op = buf[pc];
+        uint8_t op = code[pc];
+        if (op >= KS_PRESS) { // down, wait, up, wait: the same as the four separate steps
+            if (phase & 1) {
+                wait_for(phase == 1 ? (op >> 4) & 7 : op & 15);
+            } else if (!key_event(now, code[pc + 1], phase == 0)) {
+                return;
+            }
+            if (++phase == 4) {
+                phase = 0;
+                pc += 2;
+            }
+            return;
+        }
         switch (op) {
             case KS_DOWN:
             case KS_UP:
-                if (now - t_key < KS_MIN_KEY_GAP) return;
-                if (!set_key(buf[pc + 1], op == KS_DOWN)) {
-                    ks_stop(KS_R_FAULT);
-                    return;
-                }
-                t_key = t_ref = now;
+                if (key_event(now, code[pc + 1], op == KS_DOWN)) pc += 2;
+                return;
+            case KS_WAIT:
+                wait_for(code[pc + 1]);
                 pc += 2;
                 return;
-            case KS_WAIT: {
-                uint16_t t = 1 + (uint16_t)buf[pc + 1] * 5;
-                t_next  = t_ref + pick(rd16(t), rd16(t + 2), buf[t + 4]);
-                waiting = true;
-                pc += 2;
-                return;
-            }
+            case KS_FOREVER:
+            case KS_FOR:
+                stack[depth].timed = op == KS_FOR;
+                stack[depth].left  = op == KS_FOR ? now + rd16(pc + 1) * 100UL : 0;
+                pc += op == KS_FOR ? 3 : 1;
+                stack[depth++].body = pc;
+                break;
             case KS_LOOP: {
                 uint16_t lo = rd16(pc + 1), hi = rd16(pc + 3);
                 pc += 5;
                 stack[depth].body   = pc;
+                stack[depth].timed  = false;
                 stack[depth++].left = lo ? pick(lo, hi, 0) : 0;
                 break;
             }
             case KS_LOOP_END:
-                if (stack[depth - 1].left == 0 || --stack[depth - 1].left) {
+                if (stack[depth - 1].timed ? (int32_t)(now - stack[depth - 1].left) < 0 : stack[depth - 1].left == 0 || --stack[depth - 1].left) {
                     pc = stack[depth - 1].body;
                 } else {
                     depth--;
@@ -254,7 +322,7 @@ void ks_tick(uint32_t now) {
                 }
                 break;
             case KS_CHANCE:
-                pc = (rnd() % 100 < buf[pc + 1]) ? pc + 4 : rd16(pc + 2);
+                pc = (rnd() % 100 < code[pc + 1]) ? pc + 4 : rd16(pc + 2);
                 break;
             case KS_CHANCE_END:
                 pc++;

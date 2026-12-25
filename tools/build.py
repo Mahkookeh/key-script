@@ -24,11 +24,11 @@ PLANS = [
     ({'KS_HOOK': 1}, ''),                                        # 1
     ({'KS_LAYERS': 3}, ''),                                      # 2
     ({'KS_LAYERS': 2}, ''),                                      # 3
-    ({'KS_BUF': 512, **SLIM}, 'small'),                          # 4
+    ({'KS_BUF': 480, **SLIM}, 'small'),                          # 4
     ({'KS_BUF': 256, 'KS_LAYERS': 2, **SLIM}, 'small'),          # 5
     ({'VIA_ENABLE': 'no'}, 'novia'),                             # 6
     ({'VIA_ENABLE': 'no', 'KS_BUF': 256, **SLIM}, 'novia small'),  # 7
-    ({'KS_BUF': 512, **SLIM, **DARK}, 'nolight small'),          # 8
+    ({'KS_BUF': 480, **SLIM, **DARK}, 'nolight small'),          # 8
     ({'VIA_ENABLE': 'no', 'KS_BUF': 256, **SLIM, **DARK}, 'nolight novia small'),  # 9
     ({'KS_LAYERS': 8}, ''),                                      # 10
     ({'KS_LAYERS': 16}, ''),                                     # 11
@@ -48,12 +48,15 @@ def plan_order(err):
     return [6, 1]
 
 
-def save_room(info, mcu):
-    """Permanent memory for the stop key, start key and script: as much as fits beside VIA's four layers, which need 100 spare bytes."""
+def storage(info, mcu):
+    """Where to keep the scripts while unplugged, best first. (KS_SAVE, KS_TAIL): see firmware/module/keyscript/config.h."""
     if mcu not in RAM:
-        return 508
+        return [(508, 0), (128, 0), (48, 0), (4, 0)]
+    # VIA keeps four layers of keys, then its macros. Take most of the macro space, but leave VIA at least 40 bytes of it.
     size = info.get('matrix_size', {})
-    return max(4, min(508, EEPROM.get(mcu, 1024) - 1 - 100 - 45 - size.get('rows', 0) * size.get('cols', 0) * 8))
+    free = EEPROM.get(mcu, 1024) - 45 - 4 - size.get('rows', 0) * size.get('cols', 0) * 8
+    tails = [min(508, free - max(40, free // 4))] if free >= 100 else []
+    return [(4, t) for t in tails + [60, 32] if t >= 32] + [(4, 0)]
 
 
 def make_keymap(qmk, kb):
@@ -82,14 +85,16 @@ def build(qmk, kb, out, jobs):
     try:
         queue, first = [0], True
         err = ''
-        saves = [save_room(info, mcu)] + [n for n in (128, 48, 4) if n < save_room(info, mcu)]
+        saves = storage(info, mcu)
         while queue:
             plan = queue.pop(0)
             save = saves[0]
             if isinstance(plan, tuple):
-                plan, save = plan
+                plan, save = plan[0], (4, 0)
             opts, note = PLANS[plan]
-            o = {'VIA_ENABLE': 'yes', 'CONSOLE_ENABLE': 'no', 'COMMAND_ENABLE': 'no', 'KS_SAVE': save, **({'LTO_ENABLE': 'yes'} if avr else {}), **opts}
+            if opts.get('VIA_ENABLE') == 'no' and save[1]:
+                save = (min(508, EEPROM.get(mcu, 1024) - 200), 0)  # no VIA, so there's plenty of room
+            o = {'VIA_ENABLE': 'yes', 'CONSOLE_ENABLE': 'no', 'COMMAND_ENABLE': 'no', 'KS_SAVE': save[0], **({'KS_TAIL': save[1]} if save[1] else {}), **({'LTO_ENABLE': 'yes'} if avr else {}), **opts}
             for f in qmk.glob(f'{safe}_keyscript.*'):
                 f.unlink()
             shutil.rmtree(qmk / '.build', ignore_errors=True)
@@ -110,8 +115,8 @@ def build(qmk, kb, out, jobs):
                     target.write_bytes(data)
                     for f in files:
                         f.unlink()
-                    return {'file': kb + files[0].suffix, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data), 'buf': int(opts.get('KS_BUF', 1024)), 'save': max(0, save - 10), 'via': o['VIA_ENABLE'] == 'yes', **({'note': note} if note else {})}
-            if save != 4 and len(saves) > 1 and ('EEPROM' in err or 'Dynamic keymaps are configured' in err):
+                    return {'file': kb + files[0].suffix, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data), 'buf': int(opts.get('KS_BUF', 1024)), 'v': 4, 'save': save[1] - 4 if save[1] else max(0, save[0] - 8), 'via': o['VIA_ENABLE'] == 'yes', **({'note': note} if note else {})}
+            if save != (4, 0) and len(saves) > 1 and ('EEPROM' in err or 'Dynamic keymaps are configured' in err or 'is negative' in err):
                 saves.pop(0)  # keep the layers, save less
                 queue.insert(0, plan)
                 continue
