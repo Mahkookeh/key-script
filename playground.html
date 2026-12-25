@@ -723,11 +723,11 @@ function controls() {
   const s = $('state'); s.className = run ? (st.state === 2 ? 'cd' : 'run') : ''; s.textContent = !kb ? 'Not connected' : !st ? 'Connecting…' : st.state === 2 ? 'Starting…' : st.state === 3 ? 'Running' : 'Ready';
   $('bar').style.width = st && st.limit ? Math.min(100, st.elapsed / st.limit * 100) + '%' : 0;
   $('info').textContent = !kb ? 'Nothing is connected. Use Simulate to test without a keyboard.' : !st ? '' : st.state === 2 ? 'Click the window you want the keys to go to.' : st.state === 3 ? `${mmss(st.elapsed)} of ${mmss(st.limit)}, ${st.presses.toLocaleString()} presses` + (kb.link.demo && heldNow.size ? ` — pressing ${[...heldNow].map(k => KS.byUsage.get(k)[2]).join(' + ')}` : '')
-    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : 'Press Start when you’re ready.';
+    : st.reason ? `${REASON[st.reason]} Ran ${mmss(st.elapsed)}, ${st.presses.toLocaleString()} presses.` : st.stopPos == null ? 'Choose a stop key below before you start.' : kb.link.demo ? 'Demo mode: nothing is really typed.' : st.state === 0 ? `There’s no script on the keyboard yet (unplugging it erases the script). Click Start here to send it. After that, ${posName(st.startPos)} starts it too.` : `Click Start here, or press ${posName(st.startPos)} on the keyboard. The keyboard runs the last script you sent from this page.`;
   $('start').disabled = !kb || !st || run || busy || !enc || enc.tooBig || st.stopPos == null; $('start').textContent = busy ? 'Sending to keyboard…' : 'Start'; $('stop').disabled = !kb;
   $('kStop').textContent = posName(st ? st.stopPos : keys.stop); $('kStart').textContent = posName(st ? st.startPos : keys.start);
   $('keyNote').textContent = kb || board.generic || PLAY ? '' : keys.pending ? 'Your choice will be sent to the keyboard when you connect it.' : ''; $('keyNote').hidden = !$('keyNote').textContent;
-  $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : (st ? st.stopPos : keys.stop) == null ? 'You haven’t chosen a stop key yet.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen.`;
+  $('stopHelp').textContent = kb?.link.demo ? 'On a real keyboard, the stop key does the same.' : (st ? st.stopPos : keys.stop) == null ? 'You haven’t chosen a stop key yet.' : `Or press ${$('kStop').textContent} on the keyboard. That works even if this page is closed or frozen. It won’t light up on a keyboard checker, because it only stops scripts now.`;
   for (const [b, r] of [['learnStop', 1], ['learnStart', 2]]) { $(b).disabled = run || !!kb && !st; $(b).textContent = learning === r ? 'Press a key…' : 'Change'; }
   guide.tick();
 }
@@ -756,9 +756,13 @@ async function matchBoard(k, dev) {
 }
 // On connecting: send keys chosen earlier, otherwise show the ones already on the keyboard.
 async function syncKeys(k) {
-  if ((k.link.demo || keys.pending) && keys.stop != null) try { await k.setKeys(keys.stop, keys.start); st = await k.status(); if (!k.link.demo) { keepKeys(keys.stop, keys.start, false); say(`Stop key set to ${posName(keys.stop)}, start key: ${posName(keys.start)}.`); } return; }
+  if ((k.link.demo || keys.pending || st.stopPos == null) && keys.stop != null) try { await k.setKeys(keys.stop, keys.start); st = await k.status(); if (!k.link.demo) { keepKeys(keys.stop, keys.start, false); say(`Stop key set to ${posName(keys.stop)}, start key: ${posName(keys.start)}.`); } return; }
     catch (e) { say('Your chosen keys weren’t sent. ' + e.message, true); }
-  if (st.stopPos != null) keepKeys(st.stopPos, st.startPos, false);
+  if (st.stopPos == null) return;
+  // Save them on the keyboard. Until then it looks for Pause and Scroll Lock at every plug-in, and loses them if a VIA layout moved those keys.
+  const start = st.startPos ?? (keys.start === st.stopPos ? null : keys.start);
+  if (!active()) try { await k.setKeys(st.stopPos, start); st = await k.status(); } catch { }
+  keepKeys(st.stopPos, st.startPos, false);
 }
 // Without a keyboard connected, choose from a drawing (or by pressing the key).
 let choosing = 0;
