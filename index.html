@@ -41,6 +41,10 @@ textarea{width:100%;background:var(--field);color:inherit;border:1px solid var(-
 .tabs{display:flex;gap:4px;padding:0 16px 12px}.tabs button{border-radius:20px;padding:6px 16px}.tabs .on,.seg .on{background:#12303f;border-color:var(--accent);color:#8fdcff}
 #board{width:100%;display:block;background:#17171c;border-radius:12px;max-height:330px}#board rect{fill:#26262e;stroke:#3a3a45}#board text{fill:#c9c9d2;font-family: "Segoe UI",system-ui,sans-serif;text-anchor:middle;pointer-events:none}
 #board .stop{cursor:pointer}#board .stop rect{fill:#c81e2f;stroke:#ee5566}#board .stop text{fill:#fff;font-weight:700}#board .start{cursor:pointer}#board .start rect{fill:#1c7a45;stroke:#3ccf7a}#board .start text{fill:#fff;font-weight:700}#board .on rect{fill:var(--accent);stroke:#8fdcff}#board .on text{fill:#001521;font-weight:700}#board .used rect{stroke:var(--accent)}
+#listen{border-radius:8px;padding:9px 14px;background:#12301f;color:#8fe8b4}#listen.off{background:#33270f;color:#ffd27a;cursor:pointer}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:-6px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}.lme{background:#ffb020}.lon{background:var(--accent)}#sees{margin-left:auto;color:var(--text)}
+#board .me rect{fill:#ffb020;stroke:#ffd27a}#board .me text{fill:#201400;font-weight:700}#board .me.on rect{stroke:var(--accent);stroke-width:4}
+.live{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}#paper{background:#f4f4f1;color:#17171a;border-radius:8px;padding:12px 14px;height:128px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;font-size:16px}#log{list-style:none;margin:8px 0 0;padding:10px 14px;height:128px;overflow:hidden;background:var(--field);border-radius:8px;font-size:14px}.live .row button{padding:2px 10px;min-height:0!important;font-size:13px}#log li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#log .y{color:#ffc75a}#log .s{color:#7fd4ff}
 .simbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#play{min-width:92px}#simStop{background:#c81e2f;border-color:#c81e2f;color:#fff;font-weight:600}#simStop:hover:not(:disabled){background:#e02a3d}.seg{display:flex;margin-left:auto}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
 .scrub{display:flex;gap:14px;align-items:center}.scrub input{flex:1;accent-color:var(--accent);padding:0}#clock{font-variant-numeric:tabular-nums;white-space:nowrap}#simMsg{min-height:20px}#simMsg.stopped{color:#ff8a8a}
 #figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:14px 18px;padding:14px 0;border-block:1px solid var(--line)}#figs b{display:block;font-size:24px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}#figs span{color:var(--muted);font-size:13px}
@@ -80,10 +84,13 @@ dialog{background:var(--panel);color:inherit;border:1px solid var(--line);border
 <div id="simView" hidden>
 <p id="simBad" class="empty" hidden>Fix the problems in this script first, then come back to simulate it.</p>
 <div id="simBody">
+<div id="listen" role="status"></div>
 <svg id="board" role="img" aria-label="Keyboard showing which keys are pressed"></svg>
+<div class="legend muted"><span><i class="lme"></i>You</span><span><i class="lon"></i>Script</span><span id="sees"></span></div>
 <div class="simbar"><button id="play" class="primary">Start</button><button id="simStop">Stop</button><button id="again">New random run</button><button id="skip">Skip to end</button><span class="seg" id="speeds" role="group" aria-label="Speed"></span></div>
 <div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Position in the session"><b id="clock"></b></div>
 <div id="simMsg" class="muted" role="status"></div>
+<div class="live"><div><div class="row between"><h2>What would be typed</h2><button id="liveClear">Clear</button></div><div id="paper"></div></div><div><h2>What just happened</h2><ol id="log"></ol></div></div>
 <div id="figs"></div>
 <div class="row between"><h2>Every hold of <select id="simKey" aria-label="Key to measure"></select></h2><span class="muted">Taller bars are longer holds</span></div>
 <svg id="holds" role="img" aria-label="Length of each hold through the session"></svg>
@@ -455,6 +462,51 @@ const sim = (() => {
   for (const s of [1, 10, 60, 300]) { const b = document.createElement('button'); b.textContent = s + '×'; b.onclick = () => { speed = s; marks(); }; b.dataset.s = s; g('speeds').append(b); }
   const marks = () => { for (const b of g('speeds').children) { b.classList.toggle('on', +b.dataset.s === speed); b.setAttribute('aria-pressed', +b.dataset.s === speed); } };
 
+  // ---------- Your own keyboard, pressed for real
+  // Mirrors the firmware: you and the script share one keyboard, so letting go of a key the script holds releases it too.
+  const mine = new Map(), seenMine = new Set(), broken = new Set(), MODS = u => u >= 0xE0 && u <= 0xE7, short = u => u === 0xE6 ? 'AltGr' : name(u), ORDER = u => MODS(u) ? 0 : 1;
+  let scriptDown = new Set(), layout = null, ctrlAt = -1, paper = '';
+  navigator.keyboard?.getLayoutMap?.().then(m => layout = m, () => {});
+  const seen = () => [...new Set([...[...scriptDown].filter(u => !broken.has(u)), ...seenMine])].sort((a, b) => ORDER(a) - ORDER(b));
+  const combo = u => MODS(u) ? short(u) : [...seen().filter(x => MODS(x) && x !== u), u].map(short).join(' + ');
+  function log(cls, text) { const li = document.createElement('li'); li.className = cls; li.textContent = (cls === 'y' ? 'You: ' : 'Script: ') + text; g('log').prepend(li); while (g('log').children.length > 12) g('log').lastChild.remove(); }
+  function type(u, ch, own) { // a rough page of text; combinations with Ctrl, Alt, AltGr or Win are only named in the list
+    const m = seen().filter(MODS), shift = m.some(x => x === 0xE1 || x === 0xE5), other = m.some(x => x !== 0xE1 && x !== 0xE5 && !(own && seenMine.has(x) && !scriptDown.has(x) && x === 0xE6));
+    if (other || MODS(u)) return; if (u === 0x2A) paper = [...paper].slice(0, -1).join(''); else if (u === 0x28 || u === 0x58) paper += '\n'; else if (u === 0x2C) paper += ' '; else if (u === 0x2B) paper += '\t';
+    else if (ch && [...ch].length === 1) paper += shift && /\p{L}/u.test(ch) ? ch.toUpperCase() : own || !shift || /\p{L}/u.test(ch) ? ch : ''; else return;
+    paper = paper.slice(-2000); g('paper').textContent = paper; g('paper').scrollTop = 1e6;
+  }
+  const scriptChar = u => { const k = KS.byUsage.get(u); return layout?.get(k[0]) || (k[2].length === 1 ? k[2].toLowerCase() : /^Num .$/.test(k[2]) ? k[2][4] : ''); };
+  function light() {
+    const me = new Set([...mine.values()].map(m => m.u)); for (const c of caps) c.el.classList.toggle('me', c.usage != null && me.has(c.usage));
+    const s = seen(); g('sees').textContent = 'Your computer sees: ' + (s.length ? s.map(short).join(' + ') : 'no keys');
+  }
+  function releaseMine() { mine.clear(); seenMine.clear(); light(); }
+  function clearAll() { seenMine.clear(); scriptDown = new Set(); broken.clear(); light(); } // what the firmware does when it stops
+  function listening() { const on = document.hasFocus(); g('listen').className = on ? '' : 'off'; g('listen').textContent = on ? 'Listening to your keyboard. Press any key to see what it does.' : 'Click here, then press keys on your keyboard.'; }
+  const typingIn = e => e.target.closest?.('textarea,select,input:not([type=range]):not([type=checkbox])');
+  addEventListener('keydown', e => {
+    if (!simActive() || !run || document.querySelector('dialog[open]') || typingIn(e)) return;
+    const onButton = e.target.closest?.('button,summary,a,input'), browserKey = e.key === 'Tab' || e.metaKey || e.ctrlKey && !e.getModifierState('AltGraph') && !/^Control/.test(e.code); // keep the page usable by keyboard
+    if (!browserKey && !(onButton && ['Enter', 'Space'].includes(e.code))) e.preventDefault(); if (e.repeat || mine.has(e.code)) return;
+    // Windows sends a made-up Left Ctrl just before AltGr.
+    if (e.code === 'ControlLeft') ctrlAt = e.timeStamp; if (e.code === 'AltRight' && mine.has('ControlLeft') && e.timeStamp - ctrlAt < 5) { mine.delete('ControlLeft'); seenMine.delete(0xE0); if (/^You: Left Ctrl/.test(g('log').firstChild?.textContent)) g('log').firstChild.remove(); }
+    const k = KS.byCode.get(e.code), p = codePos(e.code); if (!k) { log('y', (e.key || 'A key') + ' (this page can’t follow that key)'); return; }
+    mine.set(e.code, { u: k[1], at: performance.now(), special: p != null && (p === keys.stop || p === keys.start) });
+    if (p != null && p === keys.stop) { log('y', running() ? 'Stop key. Everything stops.' : 'Stop key. Nothing is running, so nothing happens.'); stopNow(); light(); return; }
+    if (p != null && p === keys.start) { log('y', running() ? 'Start key. It’s already running, so nothing happens.' : 'Start key. The script starts, in real time.'); if (!running()) { speed = 1; startKey(); } light(); return; }
+    broken.delete(k[1]); seenMine.add(k[1]); log('y', combo(k[1]) + (p == null ? ' (not on this drawing)' : '')); type(k[1], e.key, true); light();
+  });
+  addEventListener('keyup', e => {
+    if (e.code === 'PrintScreen' && simActive() && run && !mine.has(e.code) && !document.querySelector('dialog[open]')) log('y', 'Print Screen'); // Windows only reports letting go
+    const m = mine.get(e.code); if (!m) return; mine.delete(e.code); if (!m.special) { const s = (performance.now() - m.at) / 1000, both = scriptDown.has(m.u) && !broken.has(m.u); seenMine.delete(m.u); if (both) broken.add(m.u); if (both || s >= 1) log('y', `Let go of ${short(m.u)}` + (both ? '. The script was holding it too, so it’s released.' : ` after ${s.toFixed(1)} s`)); } light();
+  });
+  addEventListener('blur', () => { releaseMine(); listening(); }); addEventListener('focus', listening); g('listen').onclick = () => { window.focus(); listening(); };
+  // After a mouse click, don't leave a button focused: Space and Enter should reach the pretend keyboard.
+  g('simView').addEventListener('click', e => { if (e.detail > 0) e.target.closest('button')?.blur(); listening(); });
+  g('liveClear').onclick = () => { paper = ''; g('paper').textContent = ''; g('log').replaceChildren(); };
+  const running = () => playing || t > 0 && run && t < run.elapsed;
+
   // Turn key events into holds. "cut" = ended by the time limit or stop key, not by the script.
   function toHolds(r) {
     const on = {}, out = [], lastUp = {};
@@ -469,7 +521,7 @@ const sim = (() => {
     const used = [...new Set(run.events.map(e => e[1]))]; if (!used.includes(key)) key = used[0];
     g('simKey').replaceChildren(...used.map(u => new Option(name(u), u, false, u === key)));
     for (const c of caps) c.el.classList.toggle('used', used.includes(c.usage));
-    g('scrub').max = run.elapsed; setRules(); marks(); drawHolds(); paint();
+    g('scrub').max = run.elapsed; setRules(); marks(); broken.clear(); listening(); drawHolds(); paint();
   }
   function setRules() { // your own limits if you've set them, otherwise the script's range
     let r = cur.rules; const s = cur.steps.find(s => s.t === 'press' && KS.byCode.get(s.key)[1] === key);
@@ -478,18 +530,22 @@ const sim = (() => {
   }
   const rules = () => [0, 1, 2].map(i => (+g('r' + i).value || 0) * 1000);
   function paint() {
-    const inFrame = x => x > prev && x <= t, held = new Set(), up = new Set(), tapped = new Set();
-    for (const h of holds) { if (h.a > t) break; if (h.b > t) held.add(h.k); if (inFrame(h.b)) up.add(h.k); if (inFrame(h.a)) tapped.add(h.k); }
+    const idle = t === 0 && !playing; if (idle) prev = -1; // nothing is pressed until the script starts
+    const inFrame = x => !idle && x > prev && x <= t, held = new Set(), up = new Set(), tapped = new Set();
+    for (const h of holds) { if (idle || h.a > t) break; if (h.b > t) held.add(h.k); if (inFrame(h.b)) up.add(h.k); if (inFrame(h.a)) tapped.add(h.k); }
+    const slow = speed <= 10; // at high speed the list would be a blur
+    for (const h of holds) { if (h.a > t) break; if (!playing && !inFrame(h.b)) continue; if (inFrame(h.a)) { broken.delete(h.k); scriptDown.add(h.k); if (slow) { log('s', combo(h.k)); type(h.k, scriptChar(h.k)); } } if (inFrame(h.b)) { broken.delete(h.k); scriptDown.delete(h.k); seenMine.delete(h.k); if (slow && !h.cut && h.b - h.a >= 1000) log('s', `Let go of ${short(h.k)} after ${sec(h.b - h.a)}`); } }
+    scriptDown = held; light();
     // Show quick taps and lifts for one frame even when they fall between frames.
-    for (const c of caps) if (c.usage && !c.stop) c.el.classList.toggle('on', held.has(c.usage) ? !(up.has(c.usage) && playing) : playing && tapped.has(c.usage));
-    const mine = holds.filter(h => h.k === key && h.a <= t), done = mine.filter(h => h.b <= t && !h.cut), len = done.map(h => h.b - h.a), avg = v => v.length ? sec(v.reduce((a, b) => a + b, 0) / v.length) : '–', lifts = mine.map(h => h.lift).filter(x => x != null);
-    const down = mine.reduce((a, h) => a + Math.min(h.b, t) - h.a, 0), now = held.has(key) ? sec(t - mine[mine.length - 1].a) : 'Up';
+    for (const c of caps) if (c.usage && !c.stop) c.el.classList.toggle('on', held.has(c.usage) ? !broken.has(c.usage) && !(up.has(c.usage) && playing) : playing && tapped.has(c.usage));
+    const its = holds.filter(h => h.k === key && h.a <= t), done = its.filter(h => h.b <= t && !h.cut), len = done.map(h => h.b - h.a), avg = v => v.length ? sec(v.reduce((a, b) => a + b, 0) / v.length) : '–', lifts = its.map(h => h.lift).filter(x => x != null);
+    const down = its.reduce((a, h) => a + Math.min(h.b, t) - h.a, 0), now = held.has(key) ? sec(t - its[its.length - 1].a) : 'Up';
     g('figs').innerHTML = [[holds.filter(h => h.a <= t).length.toLocaleString(), 'presses, all keys'], [done.length.toLocaleString(), 'full holds'], [now, 'held right now'], [avg(len), 'average hold'], [len.length ? sec(Math.min(...len)) : '–', 'shortest'], [len.length ? sec(Math.max(...len)) : '–', 'longest'], [avg(lifts), 'average time up'], [t ? Math.round(down / t * 100) + '%' : '–', 'of the time held']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
     const [lo, mid, hi] = rules(), n = f => len.filter(f).length, pct = x => len.length ? ` (${Math.round(x / len.length * 100)}%)` : '';
     const out = (i, x, cls, p) => { g('o' + i).textContent = x ? x.toLocaleString() + (p ? pct(x) : ' holds') : 'none'; g('o' + i).className = len.length ? cls : ''; };
     const a = n(x => x < lo), b = n(x => x > mid), c = n(x => x > hi); out(0, a, a ? 'over' : 'good'); out(1, b, '', 1); out(2, c, c ? 'over' : 'good');
-    g('scrub').value = t; g('clock').textContent = `${clock(t)} / ${clock(limit)}`; g('play').textContent = playing ? 'Pause' : t >= run.elapsed ? 'Start again' : t > 0 ? 'Resume' : 'Start'; g('simStop').disabled = g('skip').disabled = t >= run.elapsed;
-    g('head')?.setAttribute('width', g('holds')._x ? g('holds')._x(t) : 0); prev = t;
+    g('scrub').value = t; g('clock').textContent = `${clock(t)} / ${clock(limit)}`; g('play').textContent = playing ? 'Pause' : t >= run.elapsed ? 'Start again' : t > 0 ? 'Resume' : 'Start'; g('simStop').disabled = !running(); g('skip').disabled = t >= run.elapsed;
+    g('head')?.setAttribute('width', g('holds')._x ? g('holds')._x(t) : 0); prev = idle ? -1 : t;
   }
   function drawHolds() {
     const s = g('holds'), W = s.clientWidth, H = 150, L = 40; if (!W || !run) return; s.replaceChildren(); s.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -500,10 +556,10 @@ const sim = (() => {
     const bars = c => { const G = el('g', c, s); for (const h of mine) { const w = x(h.b) - x(h.a); el('rect', { x: x(h.a), y: y(h.b - h.a), width: Math.max(1, w - (w > 4 ? 1.5 : 0)), height: 124 - y(h.b - h.a), fill: h.cut ? '#ff8a8a' : '#00b4ff' }, G); } };
     bars({ opacity: .16 }); bars({ 'clip-path': 'url(#seen)' });
   }
-  function frame(now) { if (!playing) return; t = Math.min(run.elapsed, t + Math.min(100, now - last) * speed); last = now; if (t >= run.elapsed) finish(); else { paint(); raf = requestAnimationFrame(frame); } }
-  function finish() { t = run.elapsed; playing = false; cancelAnimationFrame(raf); paint(); if (!stopped) { const c = holds.filter(h => h.cut); g('simMsg').textContent = (run.reason === 1 ? 'The script finished.' : 'Time’s up. Every key was released.') + (c.length ? ` The last hold was cut to ${sec(c[c.length - 1].b - c[c.length - 1].a)} by the time limit, so it isn’t counted below.` : ''); } }
+  function frame(now) { if (!playing) return; t = Math.min(run.elapsed, t + Math.max(0, Math.min(100, now - last)) * speed); last = Math.max(last, now); if (t >= run.elapsed) finish(); else { paint(); raf = requestAnimationFrame(frame); } }
+  function finish() { t = run.elapsed; playing = false; cancelAnimationFrame(raf); paint(); if (run.reason !== 1) clearAll(); if (!stopped) { const c = holds.filter(h => h.cut); g('simMsg').textContent = (run.reason === 1 ? 'The script finished.' : 'Time’s up. Every key was released.') + (c.length ? ` The last hold was cut to ${sec(c[c.length - 1].b - c[c.length - 1].a)} by the time limit, so it isn’t counted below.` : ''); } }
   function stopNow() {
-    if (!run || t >= run.elapsed) return; stopped = true; t = Math.max(1, Math.floor(t)); load(t); playing = false; cancelAnimationFrame(raf); g('scrub').max = run.elapsed; drawHolds(); paint();
+    if (!run || !running()) return; stopped = true; t = Math.max(1, Math.floor(t)); load(t); playing = false; cancelAnimationFrame(raf); g('scrub').max = run.elapsed; drawHolds(); paint(); clearAll();
     const c = holds.filter(h => h.cut); g('simMsg').className = 'stopped'; g('simMsg').textContent = `Stop key pressed at ${clock(t)}. ` + (c.length ? `${c.map(h => name(h.k)).join(' and ')} released at once, after ${sec(c[0].b - c[0].a)}.` : 'No keys were down.');
   }
   function play() { if (playing) { playing = false; paint(); return; } if (t >= run.elapsed) reset(); playing = true; last = performance.now(); g('simMsg').textContent = ''; raf = requestAnimationFrame(frame); paint(); }
@@ -518,8 +574,7 @@ const sim = (() => {
     if (!len.length) return g('manyOut').textContent = 'No full holds in these sessions.'; const [lo, mid, hi] = rules(), n = f => len.filter(f).length, S = v => v.reduce((a, b) => Math.min(a, b)), M = v => v.reduce((a, b) => Math.max(a, b)), no = x => x ? x.toLocaleString() : 'None';
     g('manyOut').textContent = `${len.length.toLocaleString()} holds, ${S(counts).toLocaleString()}–${M(counts).toLocaleString()} per session. Shortest ${sec(S(len))}, longest ${sec(M(len))}. ${no(n(x => x < lo))} under ${lo / 1000} s, ${no(n(x => x > hi)).toLowerCase()} over ${hi / 1000} s, ${Math.round(n(x => x > mid) / len.length * 100)}% over ${mid / 1000} s.`;
   };
-  addEventListener('keydown', e => { if (!simActive() || e.repeat || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea') && !e.target.matches('[type=range],[type=checkbox]')) return; const p = codePos(e.code); if (p == null) return; if (p === keys.stop) { e.preventDefault(); stopNow(); } if (p === keys.start) { e.preventDefault(); startKey(); } });
-  return { reset, drawHolds, setStop, redraw() { redraw(); if (run) reset(); }, get ran() { return stopped; }, pause() { playing = false; } };
+  return { reset, drawHolds, setStop, redraw() { redraw(); if (run) reset(); }, get ran() { return stopped; }, pause() { playing = false; releaseMine(); } };
 })();
 
 const $ = id => document.getElementById(id), copyOf = o => JSON.parse(JSON.stringify(o));
@@ -854,7 +909,7 @@ const guide = (() => {
       keys.stop == null ? note('warn', h('b', { text: 'First, choose a stop key. ' }), 'It’s the emergency brake: pressing it stops everything at once. Your keyboard has no Pause key, so pick a key you rarely use. It won’t work as a normal key any more.', h('div', { style: 'margin-top:10px' }, h('button', { cls: 'primary', id: 'gStopKey', onclick: () => chooseKey(1), text: 'Choose a stop key' })))
         : note('', 'Your stop key is ', h('b', { text: posName(keys.stop) }), '. It’s the emergency brake: pressing it stops everything at once. ', h('button', { id: 'gStopKey', onclick: () => chooseKey(1), text: 'Change stop key' })),
       note('', keys.start == null ? 'You don’t have a start key. It’s optional: it lets you start the script from the keyboard, without this page. ' : ['Your start key is ', h('b', { text: posName(keys.start) }), '. It starts the script from the keyboard, without this page. '], h('button', { id: 'gStartKey', onclick: () => chooseKey(2), text: keys.start == null ? 'Choose a start key' : 'Change start key' })),
-      steps('Click Start, or press your start key. Keys turn blue when they’re pressed.', 'Press your stop key, or click the red STOP key on the drawing. Everything should stop right away.', 'Look at the numbers underneath. Is that what you wanted? If not, go back and change the times.'),
+      steps('Press any keys on your real keyboard. They light up orange here, just as they’d normally work.', 'Press your start key, or click Start. The script’s keys light up blue.', 'Press your stop key, or click the red STOP key on the drawing. Everything should stop right away.', 'Look at the numbers underneath. Is that what you wanted? If not, go back and change the times.'),
       h('div', { id: 'simSlot' }), nav(() => { writeStore('tested', 1); go(4); }, 'Next: install it', keys.stop == null)];
   }
 
@@ -862,7 +917,7 @@ const guide = (() => {
   // Keyboards sold with several circuit boards under one name. "use" is the version that fits; without it, installing is blocked.
   const VARIANTS = [{ match: 'wuque/promise87/', ask: 'Which circuit board does your Promise 87 have?', intro: 'It was sold with four different boards, and the wrong file can stop it working. If you can see P1, P2, P3 or P4 printed on the circuit board, go by that. Otherwise, use the descriptions.',
     help: ['Does it have Bluetooth, or a light under every key? Then it’s a P4.', 'If not, pull off a keycap and gently pull the switch with a switch puller. If the switch won’t budge, don’t force it: it may be soldered, which means P3.', 'If the switch comes out, it’s a P1 or P2. With Windows keys it’s a P2. With gaps where those keys would be, it’s a P1.'],
-    kinds: [['P1', 'No Windows keys. Wired. Switches pull out.', 'wuque/promise87/wkl'], ['P2', 'Has Windows keys. Wired. Switches pull out.', 'wuque/promise87/ansi'], ['P3', 'Wired. Switches are soldered in and don’t pull out.', null, 'We haven’t confirmed which file fits the P3, so please don’t install one yet. Ask the shop or the maker, Wuque Studio, whether it uses the QMK “ansi” or “wkl” version.'], ['P4', 'Has Bluetooth and a light under every key.', null, 'Don’t install this on a P4. It isn’t one of the two versions QMK lists, and the file could stop it working. You can still make and test scripts here.'], ['?', 'I’m not sure', null, 'Use the steps below to find out. Don’t install anything until you know.']] }];
+    kinds: [['P1', 'No Windows keys. Wired. Switches pull out.', 'wuque/promise87/wkl'], ['P2', 'Has Windows keys. Wired. Switches pull out.', 'wuque/promise87/ansi'], ['P3', 'Wired. Switches are soldered in and don’t pull out.', null, 'We haven’t confirmed which file fits the P3, so please don’t install one yet. Ask the shop or the maker, Wuque Studio, whether it uses the QMK “ansi” or “wkl” version.'], ['P4', 'Has Bluetooth and a light under every key.', null, 'Don’t install this on a P4. Its maker, Wuque Studio, warns that installing QMK files on its wireless boards can damage them permanently. You can still make and test scripts here.'], ['?', 'I’m not sure', null, 'Use the steps below to find out. Don’t install anything until you know.']] }];
   const variant = () => VARIANTS.find(v => board.id.startsWith(v.match)); let chosenKind = {};
   function askVariant(v) {
     const k = v.kinds.find(k => k[0] === chosenKind[v.match]), right = k && k[2] === board.id;
@@ -888,21 +943,27 @@ const guide = (() => {
     if (fw.error) return [T, note('warn', 'Couldn’t check for your keyboard’s file. The files may still be being made, or you may be offline. Try again in a while.'), B('Try again', () => { catalog.fw = null; loadFw(); }), nav()];
     if (!fw.file) return [T, note('bad', `Sorry, Key Script can’t be installed on the ${board.name}. ${fw.failed && /RAM|region|large|overflow/.test(fw.failed) ? 'Its chip doesn’t have enough memory.' : 'We couldn’t make a working file for it.'}`), P('You can still make and test scripts here.'), nav()];
     const drive = fw.file.endsWith('.uf2'), own = !drive && OWN_WAY.includes(board.bootloader), n = fw.note || '', mac = /Mac/.test(navigator.platform), linux = /Linux/.test(navigator.platform) && !/Android/.test(navigator.userAgent);
-    const T4 = [['model', `My keyboard is exactly the ${board.name}${board.maker ? ' by ' + board.maker : ''}, version “${board.id}”. The wrong file can stop it working.`], ['reset', 'I understand its keys go back to QMK’s standard layout. Any custom layout, macros or lighting settings are erased. (If you set it up with VIA or Vial, save a copy there first.)'], ['maker', 'I understand special features added by the maker may stop working, including wireless or Bluetooth.'], ['spare', 'I have another keyboard nearby, or I know how to open the on-screen keyboard, in case I need to type while this one is off.']];
+    const T4 = [['model', `My keyboard is exactly the ${board.name}${board.maker ? ' by ' + board.maker : ''}, version “${board.id}”. The wrong file can stop it working.`], ['reset', 'I understand its keys go back to QMK’s standard layout. Any custom layout, macros or lighting settings are erased. (If you set it up with VIA or Vial, save a copy there first.)'], ['maker', 'I understand special features added by the maker may stop working, including wireless or Bluetooth.'], ['spare', 'I have another keyboard nearby, or I know how to open the on-screen keyboard, in case I need to type while this one is off.'], ['backup', 'I’ve saved what I need to go back, or I’m fine with using standard QMK instead.']];
     const v = variant(), fits = !v || v.kinds.find(k => k[0] === chosenKind[v.match])?.[2] === board.id, ready = fits && T4.every(x => ticks[board.id + x[0]]), tick = ([k, text]) => { const c = h('input', { type: 'checkbox', id: 'tick-' + k, onchange: e => { ticks[board.id + k] = e.target.checked; paint(); } }); c.checked = !!ticks[board.id + k]; return h('label', {}, c, h('span', { text })); };
     const bk = board.bootKey, bkName = bk != null && board.keys.some(k => k.pos === bk) ? posName(bk) : null;
     const setup = ['Put the keyboard in setup mode. ', bkName ? [h('b', { text: `Unplug it. Hold down ${/^Key at/.test(bkName) ? 'the orange key shown below' : bkName}, and plug it back in while still holding. ` }), 'Let go after two seconds. If nothing happens, '] : 'Unplug it, plug it back in, then ', 'press the tiny reset button on the keyboard’s circuit board. It’s often underneath, sometimes through a small hole.', drive ? ' On some boards you hold a button marked BOOT while plugging in.' : ''].flat();
     return [T, P('Keyboards have a small program inside that tells them what each key does. You’ll replace it with one that also includes Key Script. People call this “flashing”. It takes about five minutes, and you can do it again if something goes wrong.'),
       fw.via === false && note('warn', 'On this keyboard, Key Script leaves no room for VIA, the app some people use to rearrange keys. You won’t be able to rearrange keys while it’s installed.'), /nolight/.test(n) && note('warn', 'This keyboard has little memory, so its lights and any small screen will be off while Key Script is installed.'), fw.buf < 1024 && note('', `This keyboard has room for shorter scripts (${fw.buf} bytes). Yours uses ${enc ? enc.bytes.length : 0}.`, enc && enc.bytes.length > fw.buf ? ' That’s too long, so remove some steps first.' : ''),
       note('', 'These files are made automatically for thousands of keyboards. Most haven’t been tried on the real thing, so there’s some risk.'),
-      v && askVariant(v), v && !fits ? nav() : [h('h3', { text: '1. Check these first' }), h('div', { cls: 'ticks' }, T4.map(tick)),
-      h('h3', { text: '2. Download your file' }), h('p', {}, h('button', { cls: 'primary', id: 'dl', disabled: !ready, onclick: download, text: saved ? 'Download it again' : 'Download the file for my keyboard' })), !ready ? P(h('span', { cls: 'muted', text: 'Tick all four boxes to continue.' })) : saved && note('good', 'Saved to your Downloads folder as ', h('b', { text: saved }), '.'),
-      ready && h('div', {}, h('h3', { text: '3. Put it on the keyboard' }), bkName && !own && picture(board.keys, bk),
+      v && askVariant(v), v && !fits ? nav() : [h('h3', { text: '1. Save what you have now' }), P('Installing erases the program that’s in your keyboard, and this page can’t copy it for you. To be able to go back, do whichever of these fits before you start:'),
+        h('ul', { id: 'saveFirst' }, [['You’ve never changed it: ', 'download the original firmware file for your exact model from the maker’s website. If you can’t find it, ask them for it now.'], ['You rearranged keys with VIA or Vial: ', 'open that app and save your layout to a file. Get the maker’s original file too, because the layout only works with a program that understands it.'], ['You installed your own QMK file: ', 'find that file. It ends in .hex, .bin or .uf2. If you made it on the QMK Configurator website, save your keymap from there as well.']].map(([a, b]) => h('li', {}, h('b', { text: a }), b))),
+      h('h3', { text: '2. Check these' }), h('div', { cls: 'ticks' }, T4.map(tick)),
+      h('h3', { text: '3. Download your file' }), h('p', {}, h('button', { cls: 'primary', id: 'dl', disabled: !ready, onclick: download, text: saved ? 'Download it again' : 'Download the file for my keyboard' })), !ready ? P(h('span', { cls: 'muted', text: 'Tick every box to continue.' })) : saved && note('good', 'Saved to your Downloads folder as ', h('b', { text: saved }), '.'),
+      ready && h('div', {}, h('h3', { text: '4. Put it on the keyboard' }), bkName && !own && picture(board.keys, bk),
         own ? note('warn', `The ${board.name} has its own way of installing files, so we can’t give you steps here. Look for instructions on the maker’s website or on `, link('its QMK page', 'https://github.com/qmk/qmk_firmware/tree/master/keyboards/' + board.id), '. If you’re not sure, stop here and ask the maker.') : drive ? steps(setup, 'A new drive appears on your computer, like when you plug in a USB stick. It’s often called RPI-RP2.', ['Drag ', h('b', { text: saved || 'the file you downloaded' }), ' from Downloads onto that drive.'], 'The drive disappears by itself. That means it worked, and your keyboard types again.')
           : linux ? steps(['Install the QMK command-line tool by following ', link('QMK’s instructions', 'https://docs.qmk.fm/newbs_getting_started'), '.'], setup, ['In a terminal, run: ', h('code', { text: `qmk flash ${saved || 'your-file'}` })], 'Wait until it says it’s finished.')
             : steps(['Install the free app ', link('QMK Toolbox', 'https://github.com/qmk/qmk_toolbox/releases/latest'), mac ? '. Choose the file ending in .pkg.' : '. Choose qmk_toolbox_install.exe.', mac ? '' : ' If it offers to install drivers, say yes.'], ['In QMK Toolbox, click ', h('b', { text: 'Open' }), ' and choose ', h('b', { text: saved || 'the file you downloaded' }), '.'], setup, 'QMK Toolbox shows a yellow line saying a device connected. The keyboard won’t type during this part. That’s normal.', ['Click ', h('b', { text: 'Flash' }), '. Don’t unplug anything until it says it’s complete. Your keyboard then types again.']),
-        h('details', {}, h('summary', { text: 'It didn’t work, or my keyboard stopped typing' }), h('ul', {}, ['Don’t panic. Setup mode is separate from the program you replaced, so you can almost always do these steps again.', 'Nothing appears in setup mode? Try another USB port or cable. Some cables only charge.', 'Click the on-screen keyboard to type meanwhile: on Windows press Start and look for “On-Screen Keyboard”.'].map(x => h('li', { text: x })), h('li', {}, 'Your keyboard’s own page may show where its reset button is: ', link(board.name + ' on QMK', 'https://github.com/qmk/qmk_firmware/tree/master/keyboards/' + board.id), '.'))),
-        h('details', {}, h('summary', { text: 'How do I go back to normal later?' }), P('Do these same steps with your keyboard maker’s original file from their website. Or make a standard QMK file with ', link('QMK Configurator', 'https://config.qmk.fm/#/' + board.id), '.'))),
+        h('details', {}, h('summary', { text: 'It didn’t work, or my keyboard stopped typing' }), h('ul', {}, ['Don’t panic. Setup mode is separate from the program you replaced, so you can almost always do these steps again.', 'Nothing appears in setup mode? Try another USB port or cable. Some cables only charge.', 'Click the on-screen keyboard to type meanwhile: on Windows press Start and look for “On-Screen Keyboard”.'].map(x => h('li', { text: x })), h('li', {}, 'Your keyboard’s own page may show where its reset button is: ', link(board.name + ' on QMK', 'https://github.com/qmk/qmk_firmware/tree/master/keyboards/' + board.id), '.')))),
+      h('details', { id: 'goBack' }, h('summary', { text: 'How to put my keyboard back the way it was' }), steps(
+        ['Install your saved file the same way you installed this one. That’s the maker’s original file, or your own QMK file. It replaces Key Script completely.'],
+        'If you used VIA or Vial, open it and load the layout you saved. Your keys and macros come back.',
+        'Lighting and similar settings may need setting again by hand.'),
+        P(h('b', { text: 'Didn’t save a file? ' }), 'Ask the maker for the original. Or make a standard file with ', link('QMK Configurator', 'https://config.qmk.fm/#/' + board.id), '. Your keys will work normally, but extras from the maker, and VIA, may be missing. A custom program you no longer have a copy of can’t be recovered.')),
       nav(() => { writeStore('installed', 1); go(5); }, 'I’ve installed it')]].flat();
   }
 

@@ -37,6 +37,17 @@ Any of these stops the script and lets go of every key:
 
 The keyboard refuses to start a script until it has a stop key.
 
+## Going back to how your keyboard was
+
+Installing replaces the program in the keyboard, and Key Script can't copy the old one. **Save it before you install:**
+
+- **Never changed it:** download the maker's original firmware file for your exact model.
+- **Changed with VIA or Vial:** save your layout to a file in that app, and get the maker's original file.
+- **Your own QMK build:** keep that file, or your keymap from QMK Configurator.
+
+To go back, install the saved file the same way, then load your layout. Without a saved file,
+[QMK Configurator](https://config.qmk.fm) can make a standard one, but custom programs you have no copy of can't be recovered.
+
 ## Saving
 
 Scripts save by themselves in your browser. Use **Export** on the Edit page for a backup, and **Import** to load one.
