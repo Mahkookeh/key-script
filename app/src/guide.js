@@ -105,10 +105,10 @@ const guide = (() => {
   async function loadFw() { fwFor = board.id; fw = null; saved = ''; try { fw = await catalog.firmware(board.id); } catch { fw = { error: true }; } if (step === 4) paint(); }
   async function download() {
     try {
-      const r = await fetch(RAW + 'firmware/' + fw.file); if (!r.ok) throw new Error('HTTP ' + r.status); const data = await r.arrayBuffer(), sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
+      $('dl').disabled = true; $('dl').textContent = 'Downloading…'; const r = await catalog.fetchFirmware(fw.file), data = await r.arrayBuffer(), sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
       if (sum !== fw.sha256) throw new Error('the file arrived damaged'); saved = 'keyscript_' + board.id.replace(/\//g, '_') + fw.file.slice(fw.file.lastIndexOf('.'));
       const a = h('a', { href: URL.createObjectURL(new Blob([data])), download: saved }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); paint();
-    } catch (e) { say('The download didn’t work: ' + e.message + '. Try again.', true); }
+    } catch (e) { paint(); say(/HTTP|fetch/i.test(e.message) ? `GitHub, where the files are kept, isn’t responding right now (${e.message}). Wait a minute, then try again.` : 'The download didn’t work: ' + e.message + '. Try again.', true); }
   }
   const OWN_WAY = ['custom', '', 'at32-dfu', 'gd32v-dfu']; // not covered by QMK Toolbox
   function four() {

@@ -44,6 +44,12 @@ function drawBoard(svg, list, click) {
 // The catalogue of every QMK keyboard. Rows: [id, name, maker, vid, pid, size, bootloader, bootKey, keyCount]
 const catalog = {
   base: location.protocol === 'file:' ? RAW + 'main/keyboards/' : 'keyboards/', rows: null, shards: {}, fw: null,
+  // Firmware files, from GitHub's file server. It sometimes has hiccups, so try again, then use GitHub's API instead.
+  async fetchFirmware(path) {
+    const api = `https://api.github.com/repos/${REPO}/contents/${path}?ref=firmware`, tries = [[RAW + 'firmware/' + path], [RAW + 'firmware/' + path], [api, { headers: { Accept: 'application/vnd.github.raw' } }], [RAW + 'firmware/' + path]]; let err;
+    for (let i = 0; i < tries.length; i++) { if (i) await new Promise(ok => setTimeout(ok, 700 * i)); try { const r = await fetch(...tries[i]); if (r.ok) return r; err = new Error('HTTP ' + r.status); } catch (e) { err = e; } }
+    throw err;
+  },
   async json(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); },
   async load() { return this.rows ??= (await this.json(this.base + 'index.json')).rows; },
   async board(id) {
@@ -51,7 +57,7 @@ const catalog = {
     const list = (this.shards[n] ??= await this.json(`${this.base}${n}.json`))[id];
     return { id, name: row[1] || id, maker: row[2], vid: row[3], pid: row[4], size: row[5], bootloader: row[6], bootKey: row[7], keys: makeKeys(list) };
   },
-  async firmware(id) { this.fw ??= await this.json(RAW + 'firmware/built.json'); return { ...this.fw.boards[id], failed: this.fw.failed[id] }; },
+  async firmware(id) { this.fw ??= await (await this.fetchFirmware('built.json')).json(); return { ...this.fw.boards[id], failed: this.fw.failed[id] }; },
   search(q, size) {
     const words = q.toLowerCase().split(/[\s_/-]+/).filter(Boolean), hay = r => (r[0] + ' ' + r[1] + ' ' + r[2]).toLowerCase(), flat = s => s.replace(/[\s_/-]+/g, ''), all = flat(q.toLowerCase());
     return this.rows.filter(r => (!size || r[5] === size) && (words.every(w => hay(r).includes(w)) || all.length > 2 && flat(hay(r)).includes(all)))
